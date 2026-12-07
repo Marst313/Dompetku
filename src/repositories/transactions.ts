@@ -1,0 +1,131 @@
+import { and, desc, eq, gte, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+
+import { assets, categories, transactions, type Transaction, type TransactionType } from '@/db/schema';
+import type { Db } from '@/db/types';
+
+/** Baris daftar transaksi beserta nama kategori/aset (untuk Beranda & Riwayat). */
+export type TxListItem = {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  note: string;
+  occurredAt: number;
+  categoryName: string | null;
+  categoryIcon: string | null;
+  categoryColor: string | null;
+  subcategoryName: string | null;
+  assetName: string;
+  toAssetName: string | null;
+};
+
+export type TxFilter = {
+  from?: number;
+  to?: number;
+  type?: TransactionType;
+  /** Kategori induk (06 Kategori → rincian). */
+  categoryId?: string;
+  /** Aset sumber ATAU tujuan (detail aset). */
+  assetId?: string;
+  /** Cari di catatan, kategori, sub kategori, dan nama aset. */
+  q?: string;
+  limit?: number;
+};
+
+const cat = alias(categories, 'cat');
+const sub = alias(categories, 'sub');
+const acc = alias(assets, 'acc');
+const toAcc = alias(assets, 'to_acc');
+
+/** Tabel yang memengaruhi daftar (untuk `useDbQuery`). */
+export const TX_LIST_TABLES = ['transactions', 'categories', 'assets'] as const;
+
+const escapeLike = (q: string) => q.replace(/[\\%_]/g, (m) => `\\${m}`);
+
+export function listTransactions(db: Db, f: TxFilter = {}): TxListItem[] {
+  const where: SQL[] = [isNull(transactions.deletedAt)];
+  if (f.from !== undefined) where.push(gte(transactions.occurredAt, f.from));
+  if (f.to !== undefined) where.push(lt(transactions.occurredAt, f.to));
+  if (f.type) where.push(eq(transactions.type, f.type));
+  if (f.categoryId) where.push(eq(transactions.categoryId, f.categoryId));
+  if (f.assetId) where.push(or(eq(transactions.assetId, f.assetId), eq(transactions.toAssetId, f.assetId))!);
+  const q = f.q?.trim().toLowerCase();
+  if (q) {
+    const like = `%${escapeLike(q)}%`;
+    const m = (col: SQL | typeof transactions.note) => sql`lower(${col}) LIKE ${like} ESCAPE '\\'`;
+    where.push(
+      or(m(transactions.note), m(sql`${cat.name}`), m(sql`${sub.name}`), m(sql`${acc.name}`), m(sql`${toAcc.name}`))!,
+    );
+  }
+
+  const query = db
+    .select({
+      id: transactions.id,
+      type: transactions.type,
+      amount: transactions.amount,
+      note: transactions.note,
+      occurredAt: transactions.occurredAt,
+      categoryName: cat.name,
+      categoryIcon: cat.icon,
+      categoryColor: cat.color,
+      subcategoryName: sub.name,
+      assetName: acc.name,
+      toAssetName: toAcc.name,
+    })
+    .from(transactions)
+    .innerJoin(acc, eq(acc.id, transactions.assetId))
+    .leftJoin(toAcc, eq(toAcc.id, transactions.toAssetId))
+    .leftJoin(cat, eq(cat.id, transactions.categoryId))
+    .leftJoin(sub, eq(sub.id, transactions.subcategoryId))
+    .where(and(...where))
+    .orderBy(desc(transactions.occurredAt), desc(transactions.createdAt));
+
+  return (f.limit ? query.limit(f.limit) : query).all();
+}
+
+/** Jumlah transaksi per jenis dalam rentang (chip filter Riwayat). */
+export function countByType(db: Db, from: number, to: number): Record<TransactionType | 'all', number> {
+  const rows = db
+    .select({ type: transactions.type, n: sql<number>`count(*)` })
+    .from(transactions)
+    .where(and(isNull(transactions.deletedAt), gte(transactions.occurredAt, from), lt(transactions.occurredAt, to)))
+    .groupBy(transactions.type)
+    .all();
+  const out = { all: 0, expense: 0, income: 0, transfer: 0, adjustment: 0 };
+  for (const r of rows) {
+    out[r.type] = r.n;
+    out.all += r.n;
+  }
+  return out;
+}
+
+/** Jumlah semua transaksi & rentang tanggalnya (keterangan header Riwayat). */
+export function historyRange(db: Db): { count: number; first: number | null; last: number | null } {
+  const row = db
+    .select({
+      count: sql<number>`count(*)`,
+      first: sql<number | null>`min(${transactions.occurredAt})`,
+      last: sql<number | null>`max(${transactions.occurredAt})`,
+    })
+    .from(transactions)
+    .where(isNull(transactions.deletedAt))
+    .get();
+  return { count: row?.count ?? 0, first: row?.first ?? null, last: row?.last ?? null };
+}
+
+export function getTransaction(db: Db, id: string): Transaction | undefined {
+  return db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.id, id), isNull(transactions.deletedAt)))
+    .get();
+}
+
+/** Hapus lunak — bisa dibatalkan dengan `restoreTransaction` (snackbar Urungkan). */
+export function softDeleteTransaction(db: Db, id: string, now = Date.now()): void {
+  db.update(transactions).set({ deletedAt: now, updatedAt: now }).where(eq(transactions.id, id)).run();
+}
+
+export function restoreTransaction(db: Db, id: string, now = Date.now()): void {
+  db.update(transactions).set({ deletedAt: null, updatedAt: now }).where(eq(transactions.id, id)).run();
+}
