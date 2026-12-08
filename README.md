@@ -51,7 +51,7 @@ Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
 ### Android
 
-1. Unduh **[Dompetku-1.0.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.0.0/Dompetku-1.0.0.apk)**
+1. Unduh **[Dompetku-1.0.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.0.0/Dompetku-1.1.0.apk)**
    dari halaman [Releases](https://github.com/Marst313/dompetku/releases).
 2. Buka file APK → izinkan **Instal aplikasi tidak dikenal** untuk browser/file manager bila diminta → **Instal**.
 3. Minimal Android 7.0 (API 24).
