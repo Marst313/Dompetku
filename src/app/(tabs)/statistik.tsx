@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { SectionHeader } from '@/components/SectionHeader';
 import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
+import { DonutCard } from '@/features/categories/DonutCard';
 import { BarChart, tallest, type Selection } from '@/features/stats/BarChart';
 import { CategoryShares } from '@/features/stats/CategoryShares';
 import { InsightCard } from '@/features/stats/InsightCard';
@@ -49,11 +50,13 @@ export default function StatistikScreen() {
   const win = buildWindow(tab, anchor, now, range.first);
   const daily = useDbQuery(() => dailyTotals(db, win.from, win.to), ['transactions'], [win.from, win.to]);
   const buckets = useMemo(() => fillBuckets(win, daily), [win.from, win.to, daily]); // eslint-disable-line react-hooks/exhaustive-deps
-  const categories = useDbQuery(
-    () => categoryBreakdown(db, win.from, win.to).slice(0, TOP_CATEGORIES),
+  // Semua kategori untuk donat (proporsi benar); daftar di bawahnya hanya 5 teratas.
+  const allCategories = useDbQuery(
+    () => categoryBreakdown(db, win.from, win.to),
     ['transactions', 'categories'],
     [win.from, win.to],
   );
+  const categories = allCategories.slice(0, TOP_CATEGORIES);
 
   const income = buckets.reduce((s, b) => s + b.income, 0);
   const expense = buckets.reduce((s, b) => s + b.expense, 0);
@@ -133,6 +136,9 @@ export default function StatistikScreen() {
           {categories.length > 0 && (
             <View style={styles.section}>
               <SectionHeader title="Kategori teratas" action="Lihat semua" onAction={() => router.push('/kategori')} />
+              <View style={styles.donut}>
+                <DonutCard items={allCategories} legendTitle="Pengeluaran terbesar" />
+              </View>
               <CategoryShares
                 items={categories}
                 onPress={(c) =>
@@ -184,4 +190,5 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   section: { gap: 4 },
+  donut: { marginBottom: 8 },
 });

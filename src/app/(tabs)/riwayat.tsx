@@ -2,9 +2,9 @@
  * 07 Riwayat — Figma frame 16:460 (Light) / 16:706 (Dark).
  * Filter bulan + chip jenis, daftar per hari dengan subtotal, geser untuk hapus (Urungkan 5 detik).
  * Tidak ada di Figma: pencarian (F5), filter rentang tanggal (ikon kalender) dan filter kategori
- * (chip "Kategori", bisa banyak). Daftar memakai FlashList dengan baris datar agar mulus di Android.
+ * (chip "Kategori", bisa banyak), ringkasan masuk/keluar + donat per kategori di periode terpilih.
+ * Semua baris dirender saat layar dibuka (TxRowsList) agar menggulir tidak patah-patah di Android.
  */
-import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
@@ -24,7 +24,9 @@ import { RangeSheet } from '@/features/export/RangeSheet';
 import { CategoryFilterSheet } from '@/features/history/CategoryFilterSheet';
 import { groupByDay, historyCaption } from '@/features/history/grouping';
 import { MonthPickerSheet } from '@/features/history/MonthPickerSheet';
-import { buildTxRows, txRowType, TxRowView, type TxRow } from '@/features/history/TxRows';
+import { buildTxRows, TxRowsList } from '@/features/history/TxRows';
+import { DonutCard } from '@/features/categories/DonutCard';
+import { SummaryCard } from '@/features/stats/SummaryCard';
 import { RemindersSheet, useReminderCount } from '@/features/home/RemindersSheet';
 import { formatDateRange, formatMonthShort, formatMonthYear, periodRange, startOfMonth } from '@/lib/date';
 import { formatNumber } from '@/lib/money';
@@ -39,6 +41,7 @@ import {
   TX_LIST_TABLES,
   type TxListItem,
 } from '@/repositories/transactions';
+import { categoryBreakdown, incomeExpense } from '@/services/stats';
 import { useTheme } from '@/theme/ThemeProvider';
 import { typography } from '@/theme/tokens';
 
@@ -92,6 +95,14 @@ export default function RiwayatScreen() {
     [catKey],
   );
   const rows = useMemo(() => buildTxRows(groupByDay(items)), [items]);
+  // Ringkasan periode (ikut rentang & filter kategori): total masuk/keluar + donat per kategori.
+  const totals = useDbQuery(() => incomeExpense(db, from, to, categoryIds), ['transactions'], [from, to, catKey]);
+  const donutKind = filter === 'income' ? 'income' : 'expense';
+  const shares = useDbQuery(
+    () => categoryBreakdown(db, from, to, donutKind, categoryIds),
+    ['transactions', 'categories'],
+    [from, to, donutKind, catKey],
+  );
 
   const visibleFilters = FILTERS.filter((f) => f.value === 'all' || f.value === filter || counts[f.value] > 0);
   const categoryChip =
@@ -207,6 +218,17 @@ export default function RiwayatScreen() {
           ))}
         </ScrollView>
       </View>
+      {(totals.income > 0 || totals.expense > 0) && (
+        <View style={styles.summary}>
+          <SummaryCard income={totals.income} expense={totals.expense} />
+          {shares.length > 0 && (
+            <DonutCard
+              items={shares}
+              legendTitle={donutKind === 'income' ? 'Pemasukan terbesar' : 'Pengeluaran terbesar'}
+            />
+          )}
+        </View>
+      )}
     </>
   );
 
@@ -237,20 +259,14 @@ export default function RiwayatScreen() {
     <View style={[styles.root, { backgroundColor: colors.canvas }]}>
       {statusBar.style && <StatusBar style={statusBar.style} />}
       <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
-      <FlashList<TxRow>
-        style={styles.root}
-        contentContainerStyle={{ backgroundColor: colors.canvas }}
-        data={rows}
-        keyExtractor={(r) => r.key}
-        getItemType={txRowType}
-        renderItem={({ item }) => <TxRowView row={item} onDelete={onDelete} />}
-        ListHeaderComponent={header}
-        ListEmptyComponent={empty}
-        ListFooterComponent={<View style={{ height: BODY_BOTTOM }} />}
+      <TxRowsList
+        rows={rows}
+        header={header}
+        empty={empty}
+        footerHeight={BODY_BOTTOM}
         onScroll={statusBar.onScroll}
-        scrollEventThrottle={32}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        onDelete={onDelete}
+        keyboardAware
       />
 
       <MonthPickerSheet
@@ -307,6 +323,7 @@ const styles = StyleSheet.create({
   // Figma `Body`: pad 20 atas & kiri, 0 kanan, gap 24 antar seksi.
   filterSection: { paddingTop: 20, paddingLeft: 20, gap: 4, marginBottom: 24 },
   padRight: { paddingRight: 20 },
+  summary: { paddingHorizontal: 20, gap: 12, marginBottom: 24 },
   empty: { paddingHorizontal: 20 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   captionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 20 },

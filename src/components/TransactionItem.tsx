@@ -38,13 +38,19 @@ export function txAmount(t: TxListItem): { text: string; color: keyof ThemeColor
   }
 }
 
-type Props = { item: TxListItem; meta: string; onPress: () => void };
+type Props = {
+  item: TxListItem;
+  meta: string;
+  onPress: () => void;
+  /** Baris ringkas (Riwayat & daftar panjang): ±58dp, IconChip 36, judul Label/Medium — muat lebih banyak per layar. */
+  compact?: boolean;
+};
 
 /**
  * Baris transaksi — Figma `Tx · *`: tinggi 68, pad 12/16, gap 12, IconChip 44,
  * judul Body/Strong + meta Caption (gap 2), nominal Label/Medium.
  */
-export function TransactionItem({ item, meta, onPress }: Props) {
+export function TransactionItem({ item, meta, onPress, compact = false }: Props) {
   const { colors, categoryColors } = useTheme();
   const icon = txIcon(item);
   const amount = txAmount(item);
@@ -54,10 +60,14 @@ export function TransactionItem({ item, meta, onPress }: Props) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${meta}, ${amount.text}`}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.chip : colors.card }]}>
-      <IconChip icon={icon.name} color={categoryColors[icon.color]} size={44} />
-      <View style={styles.text}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+      style={({ pressed }) => [
+        styles.row,
+        compact && styles.rowCompact,
+        { backgroundColor: pressed ? colors.chip : colors.card },
+      ]}>
+      <IconChip icon={icon.name} color={categoryColors[icon.color]} size={compact ? 36 : 44} />
+      <View style={[styles.text, compact && styles.textCompact]}>
+        <AppText variant={compact ? 'labelMedium' : 'bodyStrong'} numberOfLines={1}>
           {title}
         </AppText>
         <AppText variant="caption" color="textSecondary" numberOfLines={1}>
@@ -92,6 +102,8 @@ const styles = StyleSheet.create({
   // marginRight −2: iOS membulatkan lebar teks ke atas (166 → 166,33pt) sehingga teks yang
   // pas di Figma terpotong "…". Toleransi 2pt masuk ke celah 12 (tak terlihat); nominal tidak bergeser.
   text: { flex: 1, gap: 2, marginRight: -2 },
+  rowCompact: { gap: 10, paddingVertical: 10, paddingHorizontal: 14 },
+  textCompact: { gap: 0 },
   card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   divider: { height: 1 },
 });

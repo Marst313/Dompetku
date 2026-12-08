@@ -2,20 +2,27 @@
  * Ringkasan untuk Beranda (§7 StatsService.summary, AssetService.summary).
  * Transfer & adjustment TIDAK dihitung sebagai pemasukan/pengeluaran.
  */
-import { and, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 
 import { transactions } from '@/db/schema';
 import { assetOverview } from '@/services/assets';
 import type { Db } from '@/db/types';
 
-export function incomeExpense(db: Db, from: number, to: number): { income: number; expense: number } {
+export function incomeExpense(
+  db: Db,
+  from: number,
+  to: number,
+  categoryIds: string[] = [],
+): { income: number; expense: number } {
+  const where = [isNull(transactions.deletedAt), gte(transactions.occurredAt, from), lt(transactions.occurredAt, to)];
+  if (categoryIds.length) where.push(inArray(transactions.categoryId, categoryIds));
   const row = db
     .select({
       income: sql<number>`coalesce(sum(CASE WHEN ${transactions.type} = 'income' THEN ${transactions.amount} END), 0)`,
       expense: sql<number>`coalesce(sum(CASE WHEN ${transactions.type} = 'expense' THEN ${transactions.amount} END), 0)`,
     })
     .from(transactions)
-    .where(and(isNull(transactions.deletedAt), gte(transactions.occurredAt, from), lt(transactions.occurredAt, to)))
+    .where(and(...where))
     .get();
   return { income: row?.income ?? 0, expense: row?.expense ?? 0 };
 }
@@ -85,11 +92,19 @@ export function categoryBreakdown(
   from: number,
   to: number,
   kind: 'expense' | 'income' = 'expense',
+  /** Batasi ke kategori tertentu (filter Riwayat). Kosong = semua. */
+  categoryIds: string[] = [],
 ): CategoryShare[] {
+  const only = categoryIds.length
+    ? sql`AND c.id IN (${sql.join(
+        categoryIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`
+    : sql``;
   const rows = db.all<{ id: string; name: string; icon: string; color: string; amount: number; n: number }>(sql`
     SELECT c.id, c.name, c.icon, c.color, sum(t.amount) AS amount, count(*) AS n
     FROM transactions t JOIN categories c ON c.id = t.category_id
-    WHERE t.deleted_at IS NULL AND t.type = ${kind} AND t.occurred_at >= ${from} AND t.occurred_at < ${to}
+    WHERE t.deleted_at IS NULL AND t.type = ${kind} AND t.occurred_at >= ${from} AND t.occurred_at < ${to} ${only}
     GROUP BY c.id
     ORDER BY amount DESC
   `);

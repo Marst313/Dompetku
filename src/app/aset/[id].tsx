@@ -5,8 +5,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
-import { FlashList } from '@shopify/flash-list';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
@@ -18,7 +18,7 @@ import { useDbQuery } from '@/db/useDbQuery';
 import { ASSET_TYPE_META } from '@/features/assets/meta';
 import { GoldDetail } from '@/features/gold/GoldDetail';
 import { groupByDay, type DayGroup } from '@/features/history/grouping';
-import { buildTxRows, txRowType, TxRowView, type TxRow } from '@/features/history/TxRows';
+import { buildTxRows, TxRowsList } from '@/features/history/TxRows';
 import { formatDayHeader, toWibParts } from '@/lib/date';
 import { formatNumber, formatRupiah } from '@/lib/money';
 import { useHeaderStatusBar } from '@/lib/useHeaderStatusBar';
@@ -26,7 +26,6 @@ import { HIDDEN_AMOUNT, useHideAmounts } from '@/lib/useHideAmounts';
 import { useNow } from '@/lib/useNow';
 import { listTransactions, TX_LIST_TABLES } from '@/repositories/transactions';
 import { ASSET_TABLES, assetOverview } from '@/services/assets';
-import { useBottomPadding } from '@/theme/insets';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function AssetDetailScreen() {
@@ -66,7 +65,7 @@ function PlainDetail({ id }: { id: string }) {
   const { colors } = useTheme();
   const statusBar = useHeaderStatusBar();
   const [hidden] = useHideAmounts();
-  const paddingBottom = useBottomPadding(28);
+  const insets = useSafeAreaInsets();
   const asset = useDbQuery(() => assetOverview(db).items.find((a) => a.id === id)!, ASSET_TABLES, [id]);
   const items = useDbQuery(() => listTransactions(db, { assetId: id }), TX_LIST_TABLES, [id]);
   const rows = useMemo(
@@ -111,21 +110,16 @@ function PlainDetail({ id }: { id: string }) {
     <View style={[styles.root, { backgroundColor: colors.canvas }]}>
       {statusBar.style && <StatusBar style={statusBar.style} />}
       <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
-      <FlashList<TxRow>
-        style={styles.root}
-        contentContainerStyle={{ backgroundColor: colors.canvas, paddingBottom }}
-        data={rows}
-        keyExtractor={(r) => r.key}
-        getItemType={txRowType}
-        ListHeaderComponent={<View style={styles.listHeader}>{header}</View>}
-        ListEmptyComponent={
+      <TxRowsList
+        rows={rows}
+        header={<View style={styles.listHeader}>{header}</View>}
+        empty={
           <View style={styles.group}>
             <EmptyState icon="list" title="Belum ada transaksi" message="Transaksi yang memakai aset ini akan muncul di sini." />
           </View>
         }
-        renderItem={({ item }) => <TxRowView row={item} />}
+        footerHeight={insets.bottom + 36}
         onScroll={statusBar.onScroll}
-        scrollEventThrottle={32}
       />
     </View>
   );

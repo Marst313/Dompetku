@@ -4,12 +4,12 @@
  * ringkasan, grafik batang satu seri (warna kategori), rincian sub kategori, dan daftar transaksinya per hari.
  * Periode awal ikut halaman asal (`?g=<tab>&at=<anchor>`), bisa diganti di sini.
  */
-import { FlashList } from '@shopify/flash-list';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
@@ -23,7 +23,7 @@ import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
 import { SubcategoryShares } from '@/features/categories/SubcategoryShares';
 import { groupByDay } from '@/features/history/grouping';
-import { buildTxRows, txRowType, TxRowView, type TxRow } from '@/features/history/TxRows';
+import { buildTxRows, TxRowsList } from '@/features/history/TxRows';
 import { BarChart, type Selection } from '@/features/stats/BarChart';
 import { percent } from '@/features/stats/CategoryShares';
 import { PeriodSheet } from '@/features/stats/PeriodSheet';
@@ -44,6 +44,7 @@ import { categoryDailyTotals, categoryFirstAt, incomeExpense, subcategoryBreakdo
 import { useTheme } from '@/theme/ThemeProvider';
 import type { CategoryColor } from '@/theme/tokens';
 
+/** Sama dengan Riwayat: 36 setelah baris terakhir (di atas area navigasi sistem). */
 const BODY_BOTTOM = 36;
 
 /** `Sewa · Rekening Bank · 09:00` — nama kategori tidak diulang (sudah di judul halaman). */
@@ -78,6 +79,7 @@ function Detail({
   const { colors, categoryColors } = useTheme();
   const statusBar = useHeaderStatusBar();
   const showSnackbar = useSnackbar();
+  const insets = useSafeAreaInsets();
   const now = useNow();
   const tint = categoryColors[category.color as CategoryColor] ?? categoryColors.slate;
   const series = category.kind === 'income' ? 'income' : 'expense';
@@ -232,17 +234,13 @@ function Detail({
     <View style={[styles.root, { backgroundColor: colors.canvas }]}>
       {statusBar.style && <StatusBar style={statusBar.style} />}
       <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
-      <FlashList<TxRow>
-        style={styles.root}
-        contentContainerStyle={{ backgroundColor: colors.canvas }}
-        data={rows}
-        keyExtractor={(r) => r.key}
-        getItemType={txRowType}
-        renderItem={({ item }) => <TxRowView row={item} meta={detailMeta} onDelete={onDelete} />}
-        ListHeaderComponent={header}
-        ListFooterComponent={<View style={{ height: BODY_BOTTOM }} />}
+      <TxRowsList
+        rows={rows}
+        header={header}
+        footerHeight={insets.bottom + BODY_BOTTOM}
         onScroll={statusBar.onScroll}
-        scrollEventThrottle={32}
+        meta={detailMeta}
+        onDelete={onDelete}
       />
       <PeriodSheet
         visible={sheetOpen}
