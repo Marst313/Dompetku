@@ -19,17 +19,24 @@ type Props = {
   to: number;
   onSubmit: (from: number, to: number) => void;
   onClose: () => void;
+  subtitle?: string;
+  /** Tombol kedua opsional, mis. "Hapus rentang". */
+  onClear?: () => void;
 };
 
 export function RangeSheet(props: Props) {
   return (
-    <BottomSheet visible={props.visible} title="Pilih rentang" subtitle="Tanggal awal & akhir ikut diekspor" onClose={props.onClose}>
+    <BottomSheet
+      visible={props.visible}
+      title="Pilih rentang"
+      subtitle={props.subtitle ?? 'Tanggal awal & akhir ikut diekspor'}
+      onClose={props.onClose}>
       {props.visible && <Body {...props} />}
     </BottomSheet>
   );
 }
 
-function Body({ from, to, onSubmit }: Props) {
+function Body({ from, to, onSubmit, onClear }: Props) {
   const { colors } = useTheme();
   const [start, setStart] = useState(startOfDay(from));
   // `to` eksklusif → tampilkan hari terakhir yang ikut.
@@ -83,6 +90,13 @@ function Body({ from, to, onSubmit }: Props) {
         </AppText>
       )}
       <PrimaryButton label="Pakai rentang ini" disabled={invalid} onPress={() => onSubmit(start, end + DAY)} />
+      {onClear && (
+        <Pressable onPress={onClear} accessibilityRole="button" style={styles.clear}>
+          <AppText variant="labelMedium" color="expense">
+            Hapus rentang
+          </AppText>
+        </Pressable>
+      )}
     </>
   );
 }
@@ -92,4 +106,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
+  clear: { alignSelf: 'center', paddingVertical: 8 },
 });

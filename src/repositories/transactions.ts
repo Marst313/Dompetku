@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { assets, categories, transactions, type Transaction, type TransactionType } from '@/db/schema';
@@ -25,6 +25,8 @@ export type TxFilter = {
   type?: TransactionType;
   /** Kategori induk (06 Kategori → rincian). */
   categoryId?: string;
+  /** Beberapa kategori induk sekaligus (filter kategori Riwayat). Kosong = semua. */
+  categoryIds?: string[];
   /** Aset sumber ATAU tujuan (detail aset). */
   assetId?: string;
   /** Cari di catatan, kategori, sub kategori, dan nama aset. */
@@ -48,6 +50,7 @@ export function listTransactions(db: Db, f: TxFilter = {}): TxListItem[] {
   if (f.to !== undefined) where.push(lt(transactions.occurredAt, f.to));
   if (f.type) where.push(eq(transactions.type, f.type));
   if (f.categoryId) where.push(eq(transactions.categoryId, f.categoryId));
+  if (f.categoryIds?.length) where.push(inArray(transactions.categoryId, f.categoryIds));
   if (f.assetId) where.push(or(eq(transactions.assetId, f.assetId), eq(transactions.toAssetId, f.assetId))!);
   const q = f.q?.trim().toLowerCase();
   if (q) {
@@ -83,12 +86,19 @@ export function listTransactions(db: Db, f: TxFilter = {}): TxListItem[] {
   return (f.limit ? query.limit(f.limit) : query).all();
 }
 
-/** Jumlah transaksi per jenis dalam rentang (chip filter Riwayat). */
-export function countByType(db: Db, from: number, to: number): Record<TransactionType | 'all', number> {
+/** Jumlah transaksi per jenis dalam rentang (chip filter Riwayat); `categoryIds` ikut membatasi bila diisi. */
+export function countByType(
+  db: Db,
+  from: number,
+  to: number,
+  categoryIds: string[] = [],
+): Record<TransactionType | 'all', number> {
+  const where: SQL[] = [isNull(transactions.deletedAt), gte(transactions.occurredAt, from), lt(transactions.occurredAt, to)];
+  if (categoryIds.length) where.push(inArray(transactions.categoryId, categoryIds));
   const rows = db
     .select({ type: transactions.type, n: sql<number>`count(*)` })
     .from(transactions)
-    .where(and(isNull(transactions.deletedAt), gte(transactions.occurredAt, from), lt(transactions.occurredAt, to)))
+    .where(and(...where))
     .groupBy(transactions.type)
     .all();
   const out = { all: 0, expense: 0, income: 0, transfer: 0, adjustment: 0 };
@@ -128,4 +138,15 @@ export function softDeleteTransaction(db: Db, id: string, now = Date.now()): voi
 
 export function restoreTransaction(db: Db, id: string, now = Date.now()): void {
   db.update(transactions).set({ deletedAt: null, updatedAt: now }).where(eq(transactions.id, id)).run();
+}
+
+/** Jumlah transaksi per kategori induk dalam rentang (sheet filter kategori Riwayat). */
+export function countByCategory(db: Db, from: number, to: number): Map<string, number> {
+  const rows = db
+    .select({ id: transactions.categoryId, n: sql<number>`count(*)` })
+    .from(transactions)
+    .where(and(isNull(transactions.deletedAt), gte(transactions.occurredAt, from), lt(transactions.occurredAt, to)))
+    .groupBy(transactions.categoryId)
+    .all();
+  return new Map(rows.filter((r) => r.id).map((r) => [r.id as string, r.n]));
 }

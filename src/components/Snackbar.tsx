@@ -7,6 +7,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
 import { AppText } from '@/components/AppText';
+import { NAV_PAD_BOTTOM } from '@/components/BottomNav';
 import { useBottomPadding } from '@/theme/insets';
 import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/tokens';
@@ -16,12 +17,14 @@ type Snack = SnackOptions & { id: number };
 
 const SnackbarContext = createContext<(o: SnackOptions) => void>(() => {});
 
-/** Tinggi Bottom Nav (84) + jarak 12. */
-const OFFSET_ABOVE_NAV = 96;
+/** Bottom Nav tanpa padding bawah (garis 1 + pad atas 8 + item 56) dan jarak 12 di atasnya. */
+const NAV_BODY = 65;
+const GAP_ABOVE_NAV = 12;
 
 export function SnackbarProvider({ children }: PropsWithChildren) {
   const { colors, scheme } = useTheme();
-  const bottom = useBottomPadding(OFFSET_ABOVE_NAV);
+  // Ikut padding bawah Bottom Nav (desain 19), jadi tetap 12 di atas nav di iOS (96) maupun Android.
+  const bottom = NAV_BODY + useBottomPadding(NAV_PAD_BOTTOM) + GAP_ABOVE_NAV;
   const [snack, setSnack] = useState<Snack | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);

@@ -1,12 +1,14 @@
 /**
  * 07 Riwayat — Figma frame 16:460 (Light) / 16:706 (Dark).
  * Filter bulan + chip jenis, daftar per hari dengan subtotal, geser untuk hapus (Urungkan 5 detik).
- * Pencarian (ikon cari) tidak ada di Figma — ditambahkan sesuai spesifikasi F5.
+ * Tidak ada di Figma: pencarian (F5), filter rentang tanggal (ikon kalender) dan filter kategori
+ * (chip "Kategori", bisa banyak). Daftar memakai FlashList dengan baris datar agar mulus di Android.
  */
+import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BrandHeader } from '@/components/BrandHeader';
@@ -15,18 +17,19 @@ import { EmptyState } from '@/components/EmptyState';
 import { Icon } from '@/components/Icon';
 import { SectionHeader } from '@/components/SectionHeader';
 import { useSnackbar } from '@/components/Snackbar';
-import { TransactionCard, TransactionItem } from '@/components/TransactionItem';
 import { db } from '@/db/client';
 import type { TransactionType } from '@/db/schema';
 import { useDbQuery } from '@/db/useDbQuery';
-import { historyMeta } from '@/features/history/grouping';
+import { RangeSheet } from '@/features/export/RangeSheet';
+import { CategoryFilterSheet } from '@/features/history/CategoryFilterSheet';
+import { groupByDay, historyCaption } from '@/features/history/grouping';
 import { MonthPickerSheet } from '@/features/history/MonthPickerSheet';
-import { SwipeToDelete } from '@/features/history/SwipeToDelete';
-import { groupByDay, historyCaption, type DayGroup } from '@/features/history/grouping';
+import { buildTxRows, txRowType, TxRowView, type TxRow } from '@/features/history/TxRows';
 import { RemindersSheet, useReminderCount } from '@/features/home/RemindersSheet';
-import { formatDayHeader, formatMonthShort, formatMonthYear, periodRange, startOfMonth } from '@/lib/date';
-import { formatNumber, formatRupiah } from '@/lib/money';
+import { formatDateRange, formatMonthShort, formatMonthYear, periodRange, startOfMonth } from '@/lib/date';
+import { formatNumber } from '@/lib/money';
 import { useHeaderStatusBar } from '@/lib/useHeaderStatusBar';
+import { listManagedCategories } from '@/repositories/categories';
 import {
   countByType,
   historyRange,
@@ -50,8 +53,7 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 const BODY_BOTTOM = 36;
 
-/** Subtotal hari (Figma: Label/Medium warna primary). */
-const dayTotal = (net: number) => (net === 0 ? 'Rp0' : formatRupiah(net, { sign: 'always' }));
+type Sheet = 'month' | 'range' | 'category' | 'reminders' | null;
 
 export default function RiwayatScreen() {
   const { colors } = useTheme();
@@ -60,22 +62,40 @@ export default function RiwayatScreen() {
   const reminderCount = useReminderCount();
 
   const [month, setMonth] = useState(() => startOfMonth(Date.now()));
+  /** Rentang tanggal [from, to) — bila diisi, menggantikan filter bulan. */
+  const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [monthOpen, setMonthOpen] = useState(false);
-  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>(null);
 
-  const { from, to } = periodRange('month', month);
+  const { from, to } = range ?? periodRange('month', month);
+  const periodLabel = range ? formatDateRange(range.from, range.to) : formatMonthYear(month);
   const q = searchOpen ? query.trim() : '';
   const type = filter === 'all' ? undefined : filter;
+  const catKey = categoryIds.join();
 
-  const items = useDbQuery(() => listTransactions(db, { from, to, type, q }), TX_LIST_TABLES, [from, to, type, q]);
-  const counts = useDbQuery(() => countByType(db, from, to), ['transactions'], [from, to]);
+  const items = useDbQuery(
+    () => listTransactions(db, { from, to, type, q, categoryIds }),
+    TX_LIST_TABLES,
+    [from, to, type, q, catKey],
+  );
+  const counts = useDbQuery(() => countByType(db, from, to, categoryIds), ['transactions'], [from, to, catKey]);
   const history = useDbQuery(() => historyRange(db), ['transactions'], []);
-  const groups = useMemo(() => groupByDay(items), [items]);
+  const catNames = useDbQuery(
+    () => {
+      const all = [...listManagedCategories(db, 'expense'), ...listManagedCategories(db, 'income')];
+      return categoryIds.map((id) => all.find((c) => c.id === id)?.name).filter((n): n is string => !!n);
+    },
+    ['categories'],
+    [catKey],
+  );
+  const rows = useMemo(() => buildTxRows(groupByDay(items)), [items]);
 
   const visibleFilters = FILTERS.filter((f) => f.value === 'all' || f.value === filter || counts[f.value] > 0);
+  const categoryChip =
+    catNames.length === 0 ? 'Semua kategori' : catNames.length === 1 ? catNames[0] : `${formatNumber(catNames.length)} dipilih`;
 
   const onDelete = (t: TxListItem) => {
     softDeleteTransaction(db, t.id);
@@ -86,13 +106,19 @@ export default function RiwayatScreen() {
     setSearchOpen(false);
     setQuery('');
   };
+  const clearFilters = () => {
+    setRange(null);
+    setCategoryIds([]);
+    setFilter('all');
+    closeSearch();
+  };
 
   const header = (
     <>
       <BrandHeader
         caption={historyCaption(history)}
         title="Riwayat Transaksi"
-        onBell={() => setRemindersOpen(true)}
+        onBell={() => setSheet('reminders')}
         hasReminder={reminderCount > 0}
         onLayout={statusBar.onHeaderLayout}
       />
@@ -100,16 +126,30 @@ export default function RiwayatScreen() {
         <View style={styles.padRight}>
           <SectionHeader
             title="Filter"
-            action={formatMonthShort(month)}
-            onAction={() => setMonthOpen(true)}
+            action={range ? 'Per bulan' : formatMonthShort(month)}
+            onAction={() => setSheet('month')}
             accessory={
-              <Pressable
-                onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
-                accessibilityRole="button"
-                accessibilityLabel={searchOpen ? 'Tutup pencarian' : 'Cari transaksi'}
-                style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.6 }]}>
-                <Icon name={searchOpen ? 'close' : 'search'} color={colors.textSecondary} size={20} />
-              </Pressable>
+              <>
+                <Pressable
+                  onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+                  accessibilityRole="button"
+                  accessibilityLabel={searchOpen ? 'Tutup pencarian' : 'Cari transaksi'}
+                  style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.6 }]}>
+                  <Icon name={searchOpen ? 'close' : 'search'} color={colors.textSecondary} size={20} />
+                </Pressable>
+                <Pressable
+                  onPress={() => setSheet('range')}
+                  accessibilityRole="button"
+                  accessibilityLabel={range ? `Rentang tanggal ${periodLabel}, ketuk untuk mengubah` : 'Filter rentang tanggal'}
+                  accessibilityState={{ selected: !!range }}
+                  style={({ pressed }) => [
+                    styles.iconBtn,
+                    range && { backgroundColor: colors.primarySoft },
+                    pressed && { opacity: 0.6 },
+                  ]}>
+                  <Icon name="calendar" color={range ? colors.primary : colors.textSecondary} size={20} />
+                </Pressable>
+              </>
             }
           />
         </View>
@@ -120,7 +160,7 @@ export default function RiwayatScreen() {
               value={query}
               onChangeText={setQuery}
               autoFocus
-              placeholder={`Cari di ${formatMonthYear(month)}`}
+              placeholder={`Cari di ${periodLabel}`}
               placeholderTextColor={colors.textSecondary}
               returnKeyType="search"
               selectionColor={colors.primary}
@@ -129,15 +169,32 @@ export default function RiwayatScreen() {
             />
           </View>
         ) : (
-          <AppText variant="caption" color="textSecondary">
-            Tampilkan transaksi {formatMonthYear(month)}
-          </AppText>
+          <View style={styles.captionRow}>
+            <AppText variant="caption" color="textSecondary" style={styles.flex}>
+              Tampilkan transaksi {periodLabel}
+            </AppText>
+            {range && (
+              <Pressable onPress={() => setRange(null)} accessibilityRole="button" hitSlop={8}>
+                <AppText variant="captionStrong" color="primary">
+                  Hapus rentang
+                </AppText>
+              </Pressable>
+            )}
+          </View>
         )}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.chipsScroll}
           contentContainerStyle={styles.chips}>
+          {/* Filter kategori (tidak ada di Figma) di depan agar selalu terlihat tanpa menggeser. */}
+          <CardChip
+            title="Kategori"
+            subtitle={categoryChip}
+            icon={{ name: 'other', color: categoryIds.length ? colors.primary : colors.textSecondary }}
+            selected={categoryIds.length > 0}
+            onPress={() => setSheet('category')}
+          />
           {visibleFilters.map((f) => (
             <CardChip
               key={f.value}
@@ -153,38 +210,22 @@ export default function RiwayatScreen() {
     </>
   );
 
-  const renderGroup = ({ item: g }: { item: DayGroup }) => (
-    <View style={[styles.group, styles.padRight]}>
-      <SectionHeader title={formatDayHeader(g.date)} action={dayTotal(g.net)} />
-      <TransactionCard>
-        {g.items.map((t) => (
-          <SwipeToDelete key={t.id} onDelete={() => onDelete(t)}>
-            <TransactionItem
-              item={t}
-              meta={historyMeta(t)}
-              onPress={() => router.push({ pathname: '/transaksi/[id]', params: { id: t.id } })}
-            />
-          </SwipeToDelete>
-        ))}
-      </TransactionCard>
-    </View>
-  );
-
+  const filtered = !!(q || range || categoryIds.length || filter !== 'all');
   const empty = (
-    <View style={[styles.group, styles.padRight]}>
-      {q ? (
+    <View style={styles.empty}>
+      {filtered ? (
         <EmptyState
           icon="search"
           title="Tidak ada yang cocok"
-          message={`Tidak ada transaksi “${q}” di ${formatMonthYear(month)}.`}
-          actionLabel="Hapus pencarian"
-          onAction={closeSearch}
+          message={`Tidak ada transaksi${q ? ` “${q}”` : ''} dengan filter ini di ${periodLabel}.`}
+          actionLabel="Hapus semua filter"
+          onAction={clearFilters}
         />
       ) : (
         <EmptyState
           icon="list"
           title="Belum ada transaksi"
-          message={`Tidak ada transaksi di ${formatMonthYear(month)}.`}
+          message={`Tidak ada transaksi di ${periodLabel}.`}
           actionLabel="Catat transaksi"
           onAction={() => router.push('/transaksi/baru')}
         />
@@ -196,34 +237,65 @@ export default function RiwayatScreen() {
     <View style={[styles.root, { backgroundColor: colors.canvas }]}>
       {statusBar.style && <StatusBar style={statusBar.style} />}
       <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
-      <FlatList
+      <FlashList<TxRow>
         style={styles.root}
-        contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}
-        data={groups}
-        keyExtractor={(g) => g.key}
-        renderItem={renderGroup}
+        contentContainerStyle={{ backgroundColor: colors.canvas }}
+        data={rows}
+        keyExtractor={(r) => r.key}
+        getItemType={txRowType}
+        renderItem={({ item }) => <TxRowView row={item} onDelete={onDelete} />}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={<View style={{ height: BODY_BOTTOM }} />}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
         onScroll={statusBar.onScroll}
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        initialNumToRender={6}
-        windowSize={7}
       />
 
       <MonthPickerSheet
-        visible={monthOpen}
+        visible={sheet === 'month'}
         value={month}
         onChange={(m) => {
           setMonth(m);
+          setRange(null);
           setFilter('all');
         }}
-        onClose={() => setMonthOpen(false)}
+        onClose={() => setSheet(null)}
       />
-      <RemindersSheet visible={remindersOpen} onClose={() => setRemindersOpen(false)} />
+      <RangeSheet
+        visible={sheet === 'range'}
+        from={from}
+        to={to}
+        subtitle="Tampilkan transaksi di antara dua tanggal"
+        onSubmit={(f, t) => {
+          setRange({ from: f, to: t });
+          setFilter('all');
+          setSheet(null);
+        }}
+        onClear={
+          range
+            ? () => {
+                setRange(null);
+                setSheet(null);
+              }
+            : undefined
+        }
+        onClose={() => setSheet(null)}
+      />
+      <CategoryFilterSheet
+        visible={sheet === 'category'}
+        selected={categoryIds}
+        from={from}
+        to={to}
+        onApply={(ids) => {
+          setCategoryIds(ids);
+          setFilter('all');
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+      <RemindersSheet visible={sheet === 'reminders'} onClose={() => setSheet(null)} />
     </View>
   );
 }
@@ -231,13 +303,13 @@ export default function RiwayatScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
-  content: { flexGrow: 1 },
+  flex: { flex: 1 },
   // Figma `Body`: pad 20 atas & kiri, 0 kanan, gap 24 antar seksi.
   filterSection: { paddingTop: 20, paddingLeft: 20, gap: 4, marginBottom: 24 },
-  group: { paddingLeft: 20, gap: 4 },
-  separator: { height: 24 },
   padRight: { paddingRight: 20 },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  empty: { paddingHorizontal: 20 },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  captionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 20 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

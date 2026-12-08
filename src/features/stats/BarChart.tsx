@@ -40,9 +40,11 @@ type Props = {
   buckets: BucketTotals[];
   selected: Selection | null;
   onSelect: (s: Selection) => void;
+  /** Satu seri saja (detail kategori): batang di tengah slot dengan warna kategori. */
+  single?: { series: Series; color: string };
 };
 
-export function BarChart({ buckets, selected, onSelect }: Props) {
+export function BarChart({ buckets, selected, onSelect, single }: Props) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const [tip, setTip] = useState({ w: 0, h: 0 });
@@ -51,13 +53,15 @@ export function BarChart({ buckets, selected, onSelect }: Props) {
   const n = Math.max(buckets.length, 1);
   const slot = (chartW - PLOT_X) / n;
   const barW = Math.max(2, Math.min(14, (slot - 6) / 2));
-  const max = Math.max(0, ...buckets.map((b) => Math.max(b.income, b.expense)));
+  const SERIES: Series[] = single ? [single.series] : ['income', 'expense'];
+  const max = Math.max(0, ...buckets.map((b) => Math.max(...SERIES.map((s) => b[s]))));
   const scale = niceScale(max);
   const heightOf = (v: number) => (scale.top ? (v / scale.top) * PLOT_H : 0);
   const labelW = Math.max(slot, 30);
   /** Slot < 26pt (mis. 12 bulan di 390): label 1 huruf seperti canvas, tooltip tetap lengkap. */
   const useShort = slot < 26;
-  const barX = (i: number, s: Series) => PLOT_X + slot * i + slot / 2 + (s === 'income' ? -1 - barW : 1);
+  const barX = (i: number, s: Series) =>
+    PLOT_X + slot * i + slot / 2 + (single ? -barW / 2 : s === 'income' ? -1 - barW : 1);
 
   const sel = selected && buckets[selected.index] ? selected : null;
   const selBucket = sel ? buckets[sel.index] : null;
@@ -97,7 +101,7 @@ export function BarChart({ buckets, selected, onSelect }: Props) {
 
           {buckets.map((b, i) => (
             <View key={b.key} pointerEvents="none">
-              {(['income', 'expense'] as const).map((s) => {
+              {SERIES.map((s) => {
                 const h = heightOf(b[s]);
                 if (h <= 0) return null;
                 return (
@@ -112,7 +116,7 @@ export function BarChart({ buckets, selected, onSelect }: Props) {
                         height: h,
                         borderTopLeftRadius: Math.min(4, barW / 2),
                         borderTopRightRadius: Math.min(4, barW / 2),
-                        backgroundColor: s === 'income' ? colors.chartIncome : colors.chartExpense,
+                        backgroundColor: single ? single.color : s === 'income' ? colors.chartIncome : colors.chartExpense,
                       },
                     ]}
                   />
@@ -131,9 +135,9 @@ export function BarChart({ buckets, selected, onSelect }: Props) {
 
           {/* Area ketuk: separuh kiri = Masuk, kanan = Keluar (jatuh ke seri lain bila 0). */}
           {buckets.map((b, i) =>
-            (['income', 'expense'] as const).map((s) => {
+            SERIES.map((s) => {
               const other: Series = s === 'income' ? 'expense' : 'income';
-              const target: Series = b[s] > 0 ? s : other;
+              const target: Series = single ? s : b[s] > 0 ? s : other;
               return (
                 <Pressable
                   key={`${b.key}-${s}`}
@@ -142,7 +146,9 @@ export function BarChart({ buckets, selected, onSelect }: Props) {
                   accessibilityLabel={`${b.tooltip}: masuk ${formatTooltipAmount(b.income)}, keluar ${formatTooltipAmount(b.expense)}`}
                   style={[
                     styles.hit,
-                    { left: PLOT_X + slot * i + (s === 'income' ? 0 : slot / 2), width: slot / 2 },
+                    single
+                      ? { left: PLOT_X + slot * i, width: slot }
+                      : { left: PLOT_X + slot * i + (s === 'income' ? 0 : slot / 2), width: slot / 2 },
                   ]}
                 />
               );

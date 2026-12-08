@@ -199,3 +199,17 @@ export function formatRelativeDateTime(epochMs: number, now: number): string {
   if (day === dayKey(now - 86_400_000)) return `Kemarin, ${formatTime(epochMs)}`;
   return formatDateTime(epochMs);
 }
+
+/**
+ * Rentang tanggal [from, to) untuk teks: `1 Nov – 15 Des 2026`, `3 – 9 Nov 2026`, atau
+ * `20 Des 2025 – 5 Jan 2026` bila beda tahun. `to` eksklusif (awal hari setelah tanggal terakhir).
+ */
+export function formatDateRange(from: number, toExclusive: number): string {
+  const a = toWibParts(from);
+  const b = toWibParts(toExclusive - 1);
+  if (a.year !== b.year) return `${formatDateShort(from)} – ${formatDateShort(toExclusive - 1)}`;
+  if (a.month === b.month) {
+    return a.day === b.day ? formatDateShort(from) : `${a.day} – ${b.day} ${MONTH_NAMES_SHORT[b.month]} ${b.year}`;
+  }
+  return `${a.day} ${MONTH_NAMES_SHORT[a.month]} – ${b.day} ${MONTH_NAMES_SHORT[b.month]} ${b.year}`;
+}

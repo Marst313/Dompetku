@@ -33,6 +33,8 @@ type Props<T extends string> = {
   onLayout?: (e: LayoutChangeEvent) => void;
   /** Isi tambahan di bawah judul (mis. Total Aset). */
   children?: ReactNode;
+  /** Tombol kembali di kiri judul (halaman turunan, mis. detail kategori). */
+  onBack?: () => void;
 };
 
 export function PeriodHeader<T extends string>({
@@ -44,15 +46,31 @@ export function PeriodHeader<T extends string>({
   pillChevron = true,
   onLayout,
   children,
+  onBack,
 }: Props<T>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View onLayout={onLayout} style={[styles.header, { backgroundColor: colors.header, paddingTop: insets.top + 14 }]}>
       <View style={styles.row}>
-        <AppText variant="title" color="textOnHeader" accessibilityRole="header">
-          {title}
-        </AppText>
+        <View style={styles.titleRow}>
+          {onBack && (
+            <Pressable
+              onPress={onBack}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali"
+              hitSlop={4}
+              style={({ pressed }) => [
+                styles.back,
+                { backgroundColor: withAlpha(colors.textOnHeader, 0.16), opacity: pressed ? 0.7 : 1 },
+              ]}>
+              <Icon name="back" color={colors.textOnHeader} />
+            </Pressable>
+          )}
+          <AppText variant="title" color="textOnHeader" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+            {title}
+          </AppText>
+        </View>
         <Pressable
           onPress={onPill ?? undefined}
           disabled={!onPill}
@@ -85,6 +103,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, marginRight: 12 },
+  title: { flexShrink: 1 },
+  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

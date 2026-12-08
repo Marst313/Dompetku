@@ -133,7 +133,15 @@ export default function StatistikScreen() {
           {categories.length > 0 && (
             <View style={styles.section}>
               <SectionHeader title="Kategori teratas" action="Lihat semua" onAction={() => router.push('/kategori')} />
-              <CategoryShares items={categories} />
+              <CategoryShares
+                items={categories}
+                onPress={(c) =>
+                  router.push({
+                    pathname: '/kategori/[id]',
+                    params: { id: c.categoryId, g: tab, at: String(anchor) },
+                  })
+                }
+              />
             </View>
           )}
         </View>

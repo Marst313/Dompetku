@@ -5,20 +5,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
 import { HeaderFigure } from '@/components/HeaderFigure';
 import { Icon, type IconName } from '@/components/Icon';
 import { HeaderButton, ScreenHeader } from '@/components/ScreenHeader';
-import { SectionHeader } from '@/components/SectionHeader';
-import { TransactionCard, TransactionItem } from '@/components/TransactionItem';
 import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
 import { ASSET_TYPE_META } from '@/features/assets/meta';
 import { GoldDetail } from '@/features/gold/GoldDetail';
-import { groupByDay, historyMeta, type DayGroup } from '@/features/history/grouping';
+import { groupByDay, type DayGroup } from '@/features/history/grouping';
+import { buildTxRows, txRowType, TxRowView, type TxRow } from '@/features/history/TxRows';
 import { formatDayHeader, toWibParts } from '@/lib/date';
 import { formatNumber, formatRupiah } from '@/lib/money';
 import { useHeaderStatusBar } from '@/lib/useHeaderStatusBar';
@@ -69,7 +69,14 @@ function PlainDetail({ id }: { id: string }) {
   const paddingBottom = useBottomPadding(28);
   const asset = useDbQuery(() => assetOverview(db).items.find((a) => a.id === id)!, ASSET_TABLES, [id]);
   const items = useDbQuery(() => listTransactions(db, { assetId: id }), TX_LIST_TABLES, [id]);
-  const groups = useMemo(() => groupByDay(items), [items]);
+  const rows = useMemo(
+    () =>
+      buildTxRows(groupByDay(items), {
+        dayTitle: (d) => dayTitle(d, now),
+        total: (g) => (hidden ? '' : formatRupiah(dayNetFor(asset.name, g), { sign: 'always' })),
+      }),
+    [items, now, hidden, asset.name],
+  );
   const meta = ASSET_TYPE_META[asset.type];
 
   const header = (
@@ -104,36 +111,21 @@ function PlainDetail({ id }: { id: string }) {
     <View style={[styles.root, { backgroundColor: colors.canvas }]}>
       {statusBar.style && <StatusBar style={statusBar.style} />}
       <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
-      <FlatList
+      <FlashList<TxRow>
         style={styles.root}
-        contentContainerStyle={[styles.content, { backgroundColor: colors.canvas, paddingBottom }]}
-        data={groups}
-        keyExtractor={(g) => g.key}
-        ListHeaderComponent={header}
+        contentContainerStyle={{ backgroundColor: colors.canvas, paddingBottom }}
+        data={rows}
+        keyExtractor={(r) => r.key}
+        getItemType={txRowType}
+        ListHeaderComponent={<View style={styles.listHeader}>{header}</View>}
         ListEmptyComponent={
           <View style={styles.group}>
             <EmptyState icon="list" title="Belum ada transaksi" message="Transaksi yang memakai aset ini akan muncul di sini." />
           </View>
         }
-        renderItem={({ item: g }) => (
-          <View style={styles.group}>
-            <SectionHeader title={dayTitle(g.date, now)} action={hidden ? undefined : formatRupiah(dayNetFor(asset.name, g), { sign: 'always' })} />
-            <TransactionCard>
-              {g.items.map((t) => (
-                <TransactionItem
-                  key={t.id}
-                  item={t}
-                  meta={historyMeta(t)}
-                  onPress={() => router.push({ pathname: '/transaksi/[id]', params: { id: t.id } })}
-                />
-              ))}
-            </TransactionCard>
-          </View>
-        )}
+        renderItem={({ item }) => <TxRowView row={item} />}
         onScroll={statusBar.onScroll}
         scrollEventThrottle={32}
-        initialNumToRender={6}
-        windowSize={7}
       />
     </View>
   );
@@ -162,4 +154,5 @@ const styles = StyleSheet.create({
   action: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   caption: { paddingHorizontal: 24, paddingTop: 12 },
   group: { paddingHorizontal: 20, paddingTop: 12 },
+  listHeader: { paddingBottom: 12 },
 });

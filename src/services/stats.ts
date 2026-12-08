@@ -45,6 +45,29 @@ export function dailyTotals(db: Db, from: number, to: number): Map<string, DayTo
   return new Map(rows.map((r) => [r.day, { income: r.income, expense: r.expense, count: r.n }]));
 }
 
+/** Total per hari WIB untuk SATU kategori induk (grafik halaman detail kategori). */
+export function categoryDailyTotals(db: Db, categoryId: string, from: number, to: number): Map<string, DayTotals> {
+  const rows = db.all<{ day: string; income: number; expense: number; n: number }>(sql`
+    SELECT strftime('%Y-%m-%d', occurred_at / 1000, 'unixepoch', '+7 hours') AS day,
+           coalesce(sum(CASE WHEN type = 'income' THEN amount END), 0) AS income,
+           coalesce(sum(CASE WHEN type = 'expense' THEN amount END), 0) AS expense,
+           count(*) AS n
+    FROM transactions
+    WHERE deleted_at IS NULL AND category_id = ${categoryId} AND occurred_at >= ${from} AND occurred_at < ${to}
+    GROUP BY day
+  `);
+  return new Map(rows.map((r) => [r.day, { income: r.income, expense: r.expense, count: r.n }]));
+}
+
+/** Transaksi pertama suatu kategori (batas awal jendela grafik detail kategori). */
+export function categoryFirstAt(db: Db, categoryId: string): number | null {
+  return (
+    db.get<{ first: number | null }>(
+      sql`SELECT min(occurred_at) AS first FROM transactions WHERE deleted_at IS NULL AND category_id = ${categoryId}`,
+    )?.first ?? null
+  );
+}
+
 export type CategoryShare = {
   categoryId: string;
   name: string;

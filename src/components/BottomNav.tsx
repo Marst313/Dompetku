@@ -26,12 +26,12 @@ const LEFT = ['index', 'statistik'];
 const RIGHT = ['riwayat', 'aset'];
 
 /** Figma: tinggi 84 = border 1 + pad atas 8 + item 56 + pad bawah 19. */
-const PAD_BOTTOM = 19;
+export const NAV_PAD_BOTTOM = 19;
 
 export function BottomNav({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
 
-  const paddingBottom = useBottomPadding(PAD_BOTTOM);
+  const paddingBottom = useBottomPadding(NAV_PAD_BOTTOM);
 
   const activeName = state.routes[state.index]?.name;
   const highlighted = activeName ? (HIGHLIGHT_AS[activeName] ?? activeName) : undefined;

@@ -58,6 +58,7 @@ function RootStack() {
           <Stack.Screen name="catat-cepat/atur" />
           <Stack.Screen name="kategori/kelola" />
           <Stack.Screen name="kategori/ubah" />
+          <Stack.Screen name="kategori/[id]" />
           <Stack.Screen name="aset/[id]" />
           <Stack.Screen name="aset/ubah" />
           <Stack.Screen name="emas/transaksi" />

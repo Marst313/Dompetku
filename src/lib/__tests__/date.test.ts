@@ -1,5 +1,6 @@
 import {
   dayKey,
+  formatDateRange,
   formatDateShort,
   formatDateTime,
   formatDayHeader,
@@ -64,5 +65,15 @@ describe('formatRelativeDateTime', () => {
     expect(formatRelativeDateTime(now, now)).toBe('Hari ini, 12:30');
     expect(formatRelativeDateTime(f(2026, 10, 24, 8, 15), now)).toBe('Kemarin, 08:15');
     expect(formatRelativeDateTime(f(2026, 10, 23, 8, 15), now)).toBe('Sen, 23 Nov · 08:15');
+  });
+});
+
+describe('formatDateRange', () => {
+  const d = (y: number, m: number, day: number) => fromWibParts(y, m - 1, day);
+  it('sebulan, lintas bulan, lintas tahun, satu hari', () => {
+    expect(formatDateRange(d(2026, 11, 3), d(2026, 11, 10))).toBe('3 – 9 Nov 2026');
+    expect(formatDateRange(d(2026, 11, 1), d(2026, 12, 16))).toBe('1 Nov – 15 Des 2026');
+    expect(formatDateRange(d(2025, 12, 20), d(2026, 1, 6))).toBe('20 Des 2025 – 5 Jan 2026');
+    expect(formatDateRange(d(2026, 12, 7), d(2026, 12, 8))).toBe('7 Des 2026');
   });
 });

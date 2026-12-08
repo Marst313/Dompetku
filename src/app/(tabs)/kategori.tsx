@@ -14,14 +14,13 @@ import { PeriodHeader } from '@/components/PeriodHeader';
 import { db } from '@/db/client';
 import type { CategoryKind } from '@/db/schema';
 import { useDbQuery } from '@/db/useDbQuery';
-import { CategoryDetailSheet } from '@/features/categories/CategoryDetailSheet';
 import { DonutCard } from '@/features/categories/DonutCard';
 import { MonthPickerSheet } from '@/features/history/MonthPickerSheet';
 import { CategoryShares } from '@/features/stats/CategoryShares';
 import { formatMonthShort, fromWibParts, periodRange, startOfMonth } from '@/lib/date';
 import { useHeaderStatusBar } from '@/lib/useHeaderStatusBar';
 import { useNow } from '@/lib/useNow';
-import { categoryBreakdown, type CategoryShare } from '@/services/stats';
+import { categoryBreakdown } from '@/services/stats';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const KINDS: { value: CategoryKind; label: string }[] = [
@@ -39,12 +38,10 @@ export default function KategoriScreen() {
   const [chosenKind, setKind] = useState<CategoryKind | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [monthOpen, setMonthOpen] = useState(false);
-  const [detail, setDetail] = useState<CategoryShare | null>(null);
 
-  // `?bulan=YYYY-MM&jenis=income` membuka bulan/jenis tertentu. (Dev: `devdetail=<nama>` membuka sheet rincian.)
-  const { bulan, jenis, devdetail } = useLocalSearchParams<{ bulan?: string; jenis?: string; devdetail?: string }>();
+  // `?bulan=YYYY-MM&jenis=income` membuka bulan/jenis tertentu.
+  const { bulan, jenis } = useLocalSearchParams<{ bulan?: string; jenis?: string }>();
   const kind: CategoryKind = chosenKind ?? (jenis === 'income' ? 'income' : 'expense');
-  const [devClosed, setDevClosed] = useState(false);
   const m = /^(\d{4})-(\d{2})$/.exec(bulan ?? '');
   const fromParam = m ? fromWibParts(Number(m[1]), Number(m[2]) - 1, 1) : null;
   const month = picked ?? fromParam ?? startOfMonth(now);
@@ -53,7 +50,6 @@ export default function KategoriScreen() {
   const label = formatMonthShort(month);
 
   const items = useDbQuery(() => categoryBreakdown(db, from, to, kind), ['transactions', 'categories'], [from, to, kind]);
-  const shown = detail ?? (__DEV__ && devdetail && !devClosed ? (items.find((c) => c.name === devdetail) ?? null) : null);
 
   // Tombol kembali Android → ke Statistik (layar ini tab tersembunyi, bukan tumpukan).
   useFocusEffect(
@@ -120,7 +116,12 @@ export default function KategoriScreen() {
             </Pressable>
           </View>
 
-          {items.length > 0 && <CategoryShares items={items} onPress={setDetail} />}
+          {items.length > 0 && <CategoryShares
+              items={items}
+              onPress={(c) =>
+                router.push({ pathname: '/kategori/[id]', params: { id: c.categoryId, g: 'month', at: String(month) } })
+              }
+            />}
         </View>
       </ScrollView>
 
@@ -132,16 +133,6 @@ export default function KategoriScreen() {
           setMonthOpen(false);
         }}
         onClose={() => setMonthOpen(false)}
-      />
-      <CategoryDetailSheet
-        category={shown}
-        from={from}
-        to={to}
-        periodLabel={label}
-        onClose={() => {
-          setDetail(null);
-          setDevClosed(true);
-        }}
       />
     </View>
   );
