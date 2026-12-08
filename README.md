@@ -33,17 +33,17 @@ Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
 ## Fitur
 
-| | |
-|---|---|
-| **Catat transaksi** | Pengeluaran, pemasukan, transfer antar aset; kategori & sub kategori, catatan, tanggal. |
-| **Catat Cepat** | Template 1-ketuk di Beranda untuk pengeluaran rutin (kopi, bensin, parkir…). |
-| **Riwayat** | Per hari dengan subtotal, filter jenis, pencarian, geser untuk hapus + Urungkan. |
-| **Statistik** | Harian, mingguan, bulanan, tahunan, total; grafik batang, insight, kategori teratas. |
-| **Kategori** | Donat per kategori, rincian sub kategori; tambah/ubah/arsip/urutkan kategori. |
-| **Aset & Emas** | Saldo per aset, Total Aset; tabungan emas (gram + modal, nilai kini dari harga buyback, untung/rugi), Beli/Jual Emas. |
-| **Excel** | Impor & ekspor `.xlsx` 12 kolom (kompatibel dengan aplikasi *Pengelola Keuangan*), pratinjau & deteksi duplikat. |
-| **Backup** | Backup manual `.db` + `.xlsx`, simpan ke Drive/Files, pulihkan dengan ringkasan sebelum menimpa. |
-| **Tema** | Terang & gelap (ikut sistem atau manual). |
+|                     |                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Catat transaksi** | Pengeluaran, pemasukan, transfer antar aset; kategori & sub kategori, catatan, tanggal.                               |
+| **Catat Cepat**     | Template 1-ketuk di Beranda untuk pengeluaran rutin (kopi, bensin, parkir…).                                          |
+| **Riwayat**         | Per hari dengan subtotal, filter jenis, pencarian, geser untuk hapus + Urungkan.                                      |
+| **Statistik**       | Harian, mingguan, bulanan, tahunan, total; grafik batang, insight, kategori teratas.                                  |
+| **Kategori**        | Donat per kategori, rincian sub kategori; tambah/ubah/arsip/urutkan kategori.                                         |
+| **Aset & Emas**     | Saldo per aset, Total Aset; tabungan emas (gram + modal, nilai kini dari harga buyback, untung/rugi), Beli/Jual Emas. |
+| **Excel**           | Impor & ekspor `.xlsx` 12 kolom (kompatibel dengan aplikasi _Pengelola Keuangan_), pratinjau & deteksi duplikat.      |
+| **Backup**          | Backup manual `.db` + `.xlsx`, simpan ke Drive/Files, pulihkan dengan ringkasan sebelum menimpa.                      |
+| **Tema**            | Terang & gelap (ikut sistem atau manual).                                                                             |
 
 **Privasi:** aplikasi tidak mengakses internet dan tidak mengirim data apa pun. Harga emas diisi manual.
 
@@ -51,7 +51,7 @@ Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
 ### Android
 
-1. Unduh **[Dompetku-1.0.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.0.0/Dompetku-1.1.0.apk)**
+1. Unduh **[Dompetku-1.0.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.0.0/Dompetku-1.2.0.apk)**
    dari halaman [Releases](https://github.com/Marst313/dompetku/releases).
 2. Buka file APK → izinkan **Instal aplikasi tidak dikenal** untuk browser/file manager bila diminta → **Instal**.
 3. Minimal Android 7.0 (API 24).
@@ -73,27 +73,28 @@ Repo menyertakan data **dummy** [`assets/sample/Contoh_Dompetku.xlsx`](assets/sa
 
 Semua tangkapan layar memakai data dummy di atas.
 
-| Beranda | Catat Cepat | Tambah Transaksi | Riwayat |
-|---|---|---|---|
+| Beranda                                  | Catat Cepat                                      | Tambah Transaksi                                           | Riwayat                                  |
+| ---------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------------- |
 | ![Beranda](docs/screenshots/beranda.png) | ![Catat Cepat](docs/screenshots/catat-cepat.png) | ![Tambah Transaksi](docs/screenshots/tambah-transaksi.png) | ![Riwayat](docs/screenshots/riwayat.png) |
 
-| Statistik | Kategori | Aset | Emas |
-|---|---|---|---|
+| Statistik                                    | Kategori                                   | Aset                               | Emas                               |
+| -------------------------------------------- | ------------------------------------------ | ---------------------------------- | ---------------------------------- |
 | ![Statistik](docs/screenshots/statistik.png) | ![Kategori](docs/screenshots/kategori.png) | ![Aset](docs/screenshots/aset.png) | ![Emas](docs/screenshots/emas.png) |
 
-| Ekspor Excel | Pengaturan & Backup | Mode gelap |
-|---|---|---|
+| Ekspor Excel                           | Pengaturan & Backup                            | Mode gelap                                           |
+| -------------------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
 | ![Ekspor](docs/screenshots/ekspor.png) | ![Pengaturan](docs/screenshots/pengaturan.png) | ![Beranda gelap](docs/screenshots/beranda-gelap.png) |
 
 ## Video cara pakai
 
 <!-- DEMO: ganti baris di bawah dengan tautan video https://github.com/user-attachments/assets/… atau ![Demo](docs/demo.gif) -->
+
 > 🎬 Video demo segera ditambahkan. Naskah dan cara merekamnya ada di [docs/rekaman-demo.md](docs/rekaman-demo.md).
 
 Ringkasnya:
 
-1. **Mulai** – pilih *Impor dari Excel* (lanjutkan catatan lama) atau *Mulai dari kosong* (kategori bawaan).
-2. **Catat** – tombol **+** di tengah bawah → nominal → kategori → **Simpan**. Nyalakan *Simpan ke Catat Cepat*
+1. **Mulai** – pilih _Impor dari Excel_ (lanjutkan catatan lama) atau _Mulai dari kosong_ (kategori bawaan).
+2. **Catat** – tombol **+** di tengah bawah → nominal → kategori → **Simpan**. Nyalakan _Simpan ke Catat Cepat_
    agar muncul sebagai tombol 1-ketuk di Beranda.
 3. **Pantau** – Beranda (Total Aset & bulan ini), **Statistik** (grafik & kategori), **Riwayat** (per hari).
 4. **Aset & Emas** – tab **Aset**; isi harga buyback dari aplikasi Pegadaian Digital untuk menilai emas.
@@ -104,14 +105,14 @@ Ringkasnya:
 
 ### Prasyarat
 
-| Kebutuhan | Versi | Untuk |
-|-----------|-------|-------|
-| [Node.js](https://nodejs.org) | **22 atau lebih baru** (test memakai `node:sqlite`) | semua |
-| npm | 10+ (ikut Node) | semua |
-| Git | apa saja | semua |
-| [Expo Go](https://expo.dev/go) di HP | **SDK 58** | cara tercepat, tanpa build native |
-| Xcode + iOS Simulator | 16+ (macOS) | opsional: Simulator / build iOS |
-| Android Studio + emulator, **JDK 17** | terbaru | opsional: emulator / build APK |
+| Kebutuhan                             | Versi                                               | Untuk                             |
+| ------------------------------------- | --------------------------------------------------- | --------------------------------- |
+| [Node.js](https://nodejs.org)         | **22 atau lebih baru** (test memakai `node:sqlite`) | semua                             |
+| npm                                   | 10+ (ikut Node)                                     | semua                             |
+| Git                                   | apa saja                                            | semua                             |
+| [Expo Go](https://expo.dev/go) di HP  | **SDK 58**                                          | cara tercepat, tanpa build native |
+| Xcode + iOS Simulator                 | 16+ (macOS)                                         | opsional: Simulator / build iOS   |
+| Android Studio + emulator, **JDK 17** | terbaru                                             | opsional: emulator / build APK    |
 
 ### Langkah
 
@@ -133,15 +134,15 @@ Data tersimpan lokal di perangkat/simulator. Untuk data contoh, impor `assets/sa
 
 ### Perintah
 
-| Perintah | Fungsi |
-|----------|--------|
-| `npx expo start` | Jalankan Metro (Expo Go / development build) |
-| `npm run lint` | ESLint (`expo lint`) |
-| `npm run typecheck` | Periksa tipe TypeScript |
-| `npm test` | Jest (unit test + database SQLite sungguhan di memori) |
-| `npm run db:generate` | Buat migrasi SQL baru dari perubahan `src/db/schema.ts` |
-| `npm run sample` | Buat ulang `assets/sample/Contoh_Dompetku.xlsx` (data dummy) |
-| `npm run ios` / `npm run android` | Build & jalankan native (butuh Xcode / Android Studio) |
+| Perintah                          | Fungsi                                                       |
+| --------------------------------- | ------------------------------------------------------------ |
+| `npx expo start`                  | Jalankan Metro (Expo Go / development build)                 |
+| `npm run lint`                    | ESLint (`expo lint`)                                         |
+| `npm run typecheck`               | Periksa tipe TypeScript                                      |
+| `npm test`                        | Jest (unit test + database SQLite sungguhan di memori)       |
+| `npm run db:generate`             | Buat migrasi SQL baru dari perubahan `src/db/schema.ts`      |
+| `npm run sample`                  | Buat ulang `assets/sample/Contoh_Dompetku.xlsx` (data dummy) |
+| `npm run ios` / `npm run android` | Build & jalankan native (butuh Xcode / Android Studio)       |
 
 ## Struktur proyek
 
@@ -231,10 +232,10 @@ harus mencopot aplikasi sebelum bisa memasang versi berikutnya. Alternatif tanpa
 
 ## Riwayat versi
 
-### v1.0.0 — Desember 2026
+### v1.2.0 — Desember 2026
 
-Rilis pertama: Beranda & Catat Cepat, Tambah/Ubah Transaksi, Riwayat, Statistik 5 periode, Kategori,
-Aset & Emas (harga buyback manual), Impor/Ekspor Excel, Backup & Pulihkan, Pengaturan, tema terang/gelap.
+Ringkasan pemasukan/pengeluaran & donat per kategori di Riwayat, donat di Statistik,
+daftar transaksi lebih ringkas, Riwayat lebih mulus di Android, ruang bawah di halaman detail.
 
 ## Lisensi
 

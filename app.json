@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dompetku",
     "slug": "Expenses",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "dompetku",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.marst313.dompetku",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#2E7D32",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
