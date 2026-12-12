@@ -7,9 +7,9 @@
 Aplikasi pencatat keuangan pribadi (Rupiah, Bahasa Indonesia) yang **sepenuhnya offline**.
 Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
-**Versi 1.0.0** · Android & iOS · React Native + Expo SDK 58
+**Versi 1.3.0** · Android & iOS · React Native + Expo SDK 58
 
-[⬇️ Unduh APK Android](https://github.com/Marst313/dompetku/releases/download/v1.0.0/Dompetku-1.0.0.apk) ·
+[⬇️ Unduh APK Android](https://github.com/Marst313/dompetku/releases/download/v1.3.0/Dompetku-1.3.0.apk) ·
 [Semua rilis](https://github.com/Marst313/dompetku/releases) ·
 [Cara pakai](#video-cara-pakai) ·
 [Kontribusi](#kontribusi)
@@ -51,7 +51,7 @@ Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
 ### Android
 
-1. Unduh **[Dompetku-1.0.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.0.0/Dompetku-1.2.0.apk)**
+1. Unduh **[Dompetku-1.3.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.3.0/Dompetku-1.3.0.apk)**
    dari halaman [Releases](https://github.com/Marst313/dompetku/releases).
 2. Buka file APK → izinkan **Instal aplikasi tidak dikenal** untuk browser/file manager bila diminta → **Instal**.
 3. Minimal Android 7.0 (API 24).
@@ -231,6 +231,11 @@ harus mencopot aplikasi sebelum bisa memasang versi berikutnya. Alternatif tanpa
 [EAS Build](https://docs.expo.dev/build/introduction/) (`npx eas-cli@latest build -p android --profile preview`).
 
 ## Riwayat versi
+
+### v1.3.0 — Desember 2026
+
+Input tidak lagi tertutup keyboard di Android, Riwayat memuat bertahap (scroll lebih mulus),
+saran catatan dari riwayat, pulihkan backup lebih aman, validasi impor & backup lebih ketat.
 
 ### v1.2.0 — Desember 2026
 
