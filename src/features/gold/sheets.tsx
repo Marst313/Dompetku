@@ -14,6 +14,7 @@ import { db } from '@/db/client';
 import type { GoldLot, GoldPrice } from '@/db/schema';
 import { formatDateShort, formatDateTime } from '@/lib/date';
 import { formatGram, formatRupiah } from '@/lib/money';
+import { userMessage } from '@/lib/safely';
 import {
   completeGoldLot,
   correctGoldBalance,
@@ -26,13 +27,18 @@ import {
 } from '@/services/gold';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const message = (e: unknown) => (e instanceof GoldError ? e.message : 'Belum tersimpan. Coba sekali lagi.');
+const message = (e: unknown) => userMessage(e, [GoldError], 'Belum tersimpan. Coba sekali lagi.');
 
 // ── Harga buyback ──────────────────────────────────────────────────────────
 
 export function GoldPriceSheet({ visible, last, onClose }: { visible: boolean; last: GoldPrice | null; onClose: () => void }) {
   return (
-    <BottomSheet visible={visible} title="Harga buyback emas" subtitle="Per gram, dari aplikasi Pegadaian Digital" onClose={onClose}>
+    <BottomSheet
+      visible={visible}
+      title="Harga buyback emas"
+      subtitle="Per gram, dari aplikasi Pegadaian Digital"
+      onClose={onClose}
+      scrollable>
       {visible && <PriceBody last={last} onClose={onClose} />}
     </BottomSheet>
   );
@@ -84,6 +90,7 @@ export function GoldLotSheet({ lot, onClose }: { lot: GoldLot | null; onClose: (
   return (
     <BottomSheet
       visible={!!lot}
+      scrollable
       title={lot ? lotTitle(lot) : ''}
       subtitle={lot ? formatDateTime(lot.occurredAt) : undefined}
       icon={lot ? <IconChip icon={lot.side === 'buy' ? 'coins' : 'arrowUp'} color={tint} size={48} /> : undefined}
@@ -214,6 +221,7 @@ export function GoldCorrectionSheet({
   return (
     <BottomSheet
       visible={!!assetId}
+      scrollable
       title="Samakan saldo gram"
       subtitle={`Tercatat di Dompetku: ${formatGram(current)}`}
       onClose={onClose}>

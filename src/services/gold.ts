@@ -10,6 +10,7 @@ import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { assets, goldHoldings, goldLots, goldPrices, transactions, type GoldLot, type GoldPrice, type GoldSide } from '@/db/schema';
 import type { Db } from '@/db/types';
 import { dayKey, fromWibParts } from '@/lib/date';
+import { MAX_MILLIGRAMS } from '@/lib/limits';
 import { uuidv7 } from '@/lib/uuid';
 import { GOLD_CORRECTION_NOTE } from '@/services/excel/format';
 import { createTransaction, MAX_AMOUNT } from '@/services/transactions';
@@ -17,7 +18,7 @@ import { createTransaction, MAX_AMOUNT } from '@/services/transactions';
 export class GoldError extends Error {}
 
 /** Maks. 100 kg — batas kewajaran input. */
-export const MAX_MILLIGRAMS = 100_000_000;
+export { MAX_MILLIGRAMS };
 /** Harga usang setelah 48 jam (§8.5). */
 export const STALE_AFTER_MS = 48 * 3600_000;
 

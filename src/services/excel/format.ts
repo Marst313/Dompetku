@@ -1,3 +1,6 @@
+/** Serial Excel untuk 1970-01-01 (Excel menghitung hari sejak 1899-12-30). */
+export const EXCEL_EPOCH_DAYS = 25569;
+
 /** Format file Excel Dompetku — 12 kolom, urutan wajib saat ekspor (§6.1). */
 export const EXCEL_COLUMNS = [
   'Tanggal',

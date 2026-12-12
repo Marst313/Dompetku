@@ -5,7 +5,6 @@
  * Periode awal ikut halaman asal (`?g=<tab>&at=<anchor>`), bisa diganti di sini.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -13,39 +12,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import type { IconName } from '@/components/Icon';
 import { IconChip } from '@/components/IconChip';
+import { CategoryNotFound } from '@/components/NotFoundScreen';
 import { PeriodHeader } from '@/components/PeriodHeader';
-import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeader } from '@/components/SectionHeader';
-import { useSnackbar } from '@/components/Snackbar';
 import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
 import { SubcategoryShares } from '@/features/categories/SubcategoryShares';
-import { groupByDay } from '@/features/history/grouping';
-import { buildTxRows, TxRowsList } from '@/features/history/TxRows';
+import { dayTitleWithYear, groupByDay } from '@/features/history/grouping';
+import { buildTxRows, LIST_BOTTOM_GAP, TxRowsList } from '@/features/history/TxRows';
+import { useDeleteTransaction } from '@/features/history/useDeleteTransaction';
+import { usePagedTransactions } from '@/features/history/usePagedTransactions';
 import { BarChart, type Selection } from '@/features/stats/BarChart';
 import { percent } from '@/features/stats/CategoryShares';
 import { PeriodSheet } from '@/features/stats/PeriodSheet';
 import { buildWindow, fillBuckets, STATS_TABS, stepAnchor, type StatsTab } from '@/features/stats/periods';
-import { formatDayHeader, formatTime, toWibParts } from '@/lib/date';
+import { formatTime } from '@/lib/date';
 import { formatNumber, formatRupiah } from '@/lib/money';
 import { useHeaderStatusBar } from '@/lib/useHeaderStatusBar';
 import { useNow } from '@/lib/useNow';
 import { getCategoryWithSubs } from '@/repositories/categories';
-import {
-  listTransactions,
-  restoreTransaction,
-  softDeleteTransaction,
-  TX_LIST_TABLES,
-  type TxListItem,
-} from '@/repositories/transactions';
+import { countTransactions, type TxListItem } from '@/repositories/transactions';
 import { categoryDailyTotals, categoryFirstAt, incomeExpense, subcategoryBreakdown } from '@/services/stats';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { CategoryColor } from '@/theme/tokens';
-
-/** Sama dengan Riwayat: 36 setelah baris terakhir (di atas area navigasi sistem). */
-const BODY_BOTTOM = 36;
 
 /** `Sewa · Rekening Bank · 09:00` — nama kategori tidak diulang (sudah di judul halaman). */
 function detailMeta(t: TxListItem): string {
@@ -55,18 +47,8 @@ function detailMeta(t: TxListItem): string {
 export default function CategoryDetailScreen() {
   const params = useLocalSearchParams<{ id: string; g?: string; at?: string }>();
   const category = useDbQuery(() => getCategoryWithSubs(db, params.id), ['categories'], [params.id]);
-  if (!category) return <Missing />;
+  if (!category) return <CategoryNotFound />;
   return <Detail params={params} category={category} />;
-}
-
-function Missing() {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      <ScreenHeader title="Kategori" onBack={() => router.back()} />
-      <EmptyState icon="other" title="Kategori tidak ditemukan" message="Kategori ini sudah dihapus." />
-    </View>
-  );
 }
 
 function Detail({
@@ -78,7 +60,7 @@ function Detail({
 }) {
   const { colors, categoryColors } = useTheme();
   const statusBar = useHeaderStatusBar();
-  const showSnackbar = useSnackbar();
+  const deleteTransaction = useDeleteTransaction();
   const insets = useSafeAreaInsets();
   const now = useNow();
   const tint = categoryColors[category.color as CategoryColor] ?? categoryColors.slate;
@@ -99,35 +81,23 @@ function Detail({
   const anchor = anchors[tab] ?? now;
   const win = buildWindow(tab, anchor, now, first);
   const daily = useDbQuery(() => categoryDailyTotals(db, id, win.from, win.to), ['transactions'], [id, win.from, win.to]);
-  const buckets = useMemo(() => fillBuckets(win, daily), [win.from, win.to, daily]); // eslint-disable-line react-hooks/exhaustive-deps
+  const buckets = useMemo(() => fillBuckets(win, daily), [tab, win.from, win.to, daily]); // eslint-disable-line react-hooks/exhaustive-deps -- `win` dibuat ulang tiap render; isinya ditentukan tab + rentang
   const subs = useDbQuery(() => subcategoryBreakdown(db, id, win.from, win.to), ['transactions', 'categories'], [
     id,
     win.from,
     win.to,
   ]);
-  const items = useDbQuery(
-    () => listTransactions(db, { categoryId: id, from: win.from, to: win.to }),
-    TX_LIST_TABLES,
-    [id, win.from, win.to],
-  );
-  const kindTotal = useDbQuery(() => incomeExpense(db, win.from, win.to)[series], ['transactions'], [win.from, win.to]);
+  const txFilter = { categoryId: id, from: win.from, to: win.to };
+  const { items, hasMore, loadMore } = usePagedTransactions(txFilter);
+  // Dihitung terpisah: daftar dimuat per halaman, jadi jumlahnya bukan `items.length`.
+  const count = useDbQuery(() => countTransactions(db, txFilter), ['transactions'], [id, win.from, win.to]);
+  const kindTotal = useDbQuery(() => incomeExpense(db, win.from, win.to)[series], ['transactions'], [win.from, win.to, series]);
 
   const total = buckets.reduce((s, b) => s + b[series], 0);
-  const count = items.length;
   const share = kindTotal ? (total / kindTotal) * 100 : 0;
 
   // Riwayat bisa lintas tahun (tab Tahunan/Total) → tahun ditulis bila bukan tahun ini.
-  const thisYear = toWibParts(now).year;
-  const rows = useMemo(
-    () =>
-      buildTxRows(groupByDay(items), {
-        dayTitle: (d) => {
-          const y = toWibParts(d).year;
-          return y === thisYear ? formatDayHeader(d) : `${formatDayHeader(d)} ${y}`;
-        },
-      }),
-    [items, thisYear],
-  );
+  const rows = useMemo(() => buildTxRows(groupByDay(items), { dayTitle: dayTitleWithYear(now) }), [items, now]);
 
   // Batang terpilih per jendela; default = batang tertinggi.
   const windowKey = `${tab}|${win.from}`;
@@ -150,10 +120,7 @@ function Detail({
     },
   });
 
-  const onDelete = (t: TxListItem) => {
-    softDeleteTransaction(db, t.id);
-    showSnackbar({ message: 'Transaksi dihapus', actionLabel: 'Urungkan', onAction: () => restoreTransaction(db, t.id) });
-  };
+  const onDelete = (t: TxListItem) => deleteTransaction(t.id);
 
   const header = (
     <>
@@ -231,16 +198,16 @@ function Detail({
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <TxRowsList
         rows={rows}
         header={header}
-        footerHeight={insets.bottom + BODY_BOTTOM}
+        footerHeight={insets.bottom + LIST_BOTTOM_GAP}
         onScroll={statusBar.onScroll}
         meta={detailMeta}
         onDelete={onDelete}
+        onLoadMore={loadMore}
+        hasMore={hasMore}
       />
       <PeriodSheet
         visible={sheetOpen}
@@ -252,7 +219,7 @@ function Detail({
         }}
         onClose={() => setSheetOpen(false)}
       />
-    </View>
+    </HeaderScreen>
   );
 }
 
@@ -270,8 +237,6 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   flex: { flex: 1 },
   body: { paddingTop: 20, paddingHorizontal: 20, gap: 16 },
   card: { borderWidth: 1, borderRadius: 20 },

@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
-import { assets, goldLots, transactions, type Asset, type AssetType } from '@/db/schema';
+import { assets, goldLots, transactions, type Asset, type AssetType, type Transaction } from '@/db/schema';
 import type { Db } from '@/db/types';
+import { MAX_NAME } from '@/lib/limits';
 import { uuidv7 } from '@/lib/uuid';
 
 export class AssetError extends Error {}
@@ -29,7 +30,7 @@ const cleanName = (raw: string) => raw.trim().replace(/\s+/g, ' ');
 
 function checkName(name: string) {
   if (!name) throw new AssetError('Nama aset belum diisi');
-  if (name.length > 40) throw new AssetError('Nama aset maksimal 40 karakter');
+  if (name.length > MAX_NAME) throw new AssetError(`Nama aset maksimal ${MAX_NAME} karakter`);
 }
 
 export function createAsset(
@@ -98,6 +99,19 @@ export function assetBalance(db: Db, assetId: string): number {
     )
     .all();
   return asset.opening + (row?.delta ?? 0);
+}
+
+/**
+ * Pengaruh satu transaksi pada saldo satu aset (§8.1) — aturan yang sama dengan CASE SQL di atas,
+ * untuk perhitungan di layar (peringatan saldo negatif, subtotal harian detail aset).
+ */
+export function txEffectOn(
+  assetId: string,
+  t: { type: Transaction['type']; amount: number; assetId: string; toAssetId: string | null },
+): number {
+  if (t.type === 'transfer') return (t.toAssetId === assetId ? t.amount : 0) - (t.assetId === assetId ? t.amount : 0);
+  if (t.assetId !== assetId) return 0;
+  return t.type === 'expense' ? -t.amount : t.amount;
 }
 
 // ── Layar Aset ──────────────────────────────────────────────────────────────

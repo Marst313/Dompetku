@@ -3,12 +3,12 @@
  * Dibuka dari Statistik ("Lihat semua"); bottom nav tetap tampil dengan Statistik aktif.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { Icon } from '@/components/Icon';
 import { PeriodHeader } from '@/components/PeriodHeader';
 import { db } from '@/db/client';
@@ -65,9 +65,7 @@ export default function KategoriScreen() {
   const kindWord = kind === 'expense' ? 'pengeluaran' : 'pemasukan';
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}
@@ -134,13 +132,12 @@ export default function KategoriScreen() {
         }}
         onClose={() => setMonthOpen(false)}
       />
-    </View>
+    </HeaderScreen>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   body: { paddingTop: 20, paddingHorizontal: 20, gap: 16 },
   emptyCard: { borderWidth: 1, borderRadius: 20, padding: 16 },

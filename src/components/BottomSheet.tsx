@@ -1,14 +1,16 @@
 /**
  * Bottom sheet — gaya Figma `Bottom Sheet · Catat Cepat` (frame 02):
  * scrim overlay/scrim, sudut atas 28, pad 8/20/28, gap 16, grabber 36×4, tombol tutup 44 (surface/chip).
+ * Sheet naik di atas keyboard (iOS & Android) lewat `KeyboardSafeView`.
  */
 import { useIsFocused } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
+import { KeyboardSafeView } from '@/components/KeyboardSafeView';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useBottomPadding } from '@/theme/insets';
 
@@ -20,9 +22,14 @@ type Props = PropsWithChildren<{
   icon?: ReactNode;
   /** Keterangan di bawah judul (Caption/Default). */
   subtitle?: string;
+  /**
+   * Bungkus isi dengan ScrollView — untuk sheet berisi input: bila ruang di atas keyboard sempit, isi tetap
+   * bisa digulir sampai tombolnya. Jangan dipakai bila isinya sudah punya daftar bergulir sendiri.
+   */
+  scrollable?: boolean;
 }>;
 
-export function BottomSheet({ visible, title, onClose, icon, subtitle, children }: Props) {
+export function BottomSheet({ visible, title, onClose, icon, subtitle, scrollable = false, children }: Props) {
   const { colors } = useTheme();
   const paddingBottom = useBottomPadding(28);
   // Modal RN tetap tampil di atas layar lain bila layarnya kehilangan fokus (mis. pindah rute) —
@@ -37,7 +44,7 @@ export function BottomSheet({ visible, title, onClose, icon, subtitle, children 
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardSafeView style={styles.root}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
           onPress={onClose}
@@ -71,9 +78,19 @@ export function BottomSheet({ visible, title, onClose, icon, subtitle, children 
               <Icon name="close" color={colors.textPrimary} />
             </Pressable>
           </View>
-          {children}
+          {scrollable ? (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}>
+              {children}
+            </ScrollView>
+          ) : (
+            children
+          )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </Modal>
   );
 }
@@ -93,4 +110,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   title: { flex: 1 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  scroll: { flexGrow: 0 },
+  // Jarak antar isi sama dengan `gap` sheet.
+  scrollContent: { gap: 16 },
 });

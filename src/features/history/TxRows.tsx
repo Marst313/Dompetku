@@ -1,16 +1,15 @@
 /**
  * Daftar transaksi per hari sebagai baris DATAR (Riwayat, detail kategori, detail aset).
- * - Baris ringkas (±58dp, IconChip 36) agar muat lebih banyak per layar, tetap ≥ 48dp untuk sentuhan.
- * - "Kartu" (garis, sudut r20, divider) digambar per potongan baris — tampilannya tetap seperti
- *   Figma `Card · Transaksi`.
- * - `TxRowsList` me-render SEMUA baris sekaligus saat layar dibuka (tidak ada baris yang dibuat saat
- *   menggulir → tidak patah-patah di Android). Hanya bila barisnya sangat banyak (mis. rentang
- *   bertahun-tahun) dipakai FlashList agar pembukaan layar tidak membeku.
+ * - Baris ringkas (±52dp, IconChip 32) agar muat lebih banyak per layar, tetap ≥ 48dp untuk sentuhan.
+ * - "Kartu" (garis, sudut r14, divider) digambar per potongan baris — tampilannya tetap seperti
+ *   Figma `Card · Transaksi`, hanya lebih rapat.
+ * - `TxRowsList` = FlashList (virtualisasi: hanya baris yang terlihat yang dirender) + infinite scroll:
+ *   halaman berikutnya dimuat saat mendekati akhir daftar (`onEndReached`, lihat `usePagedTransactions`).
  */
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
-import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { TransactionItem } from '@/components/TransactionItem';
@@ -94,75 +93,87 @@ export function TxRowView({ row, meta = historyMeta, onDelete }: RowProps) {
           row.last && styles.bottom,
         ]}>
         {!row.first && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-        {onDelete ? <SwipeToDelete onDelete={() => onDelete(t)}>{item}</SwipeToDelete> : item}
+        {/* key: sel FlashList didaur ulang → status geser (terbuka) tidak boleh terbawa ke transaksi lain. */}
+        {onDelete ? (
+          <SwipeToDelete key={t.id} onDelete={() => onDelete(t)}>
+            {item}
+          </SwipeToDelete>
+        ) : (
+          item
+        )}
       </View>
     </View>
   );
 }
 
-/** Di atas batas ini baris divirtualisasi (FlashList) agar layar tidak membeku saat dibuka. */
-const RENDER_ALL_LIMIT = 400;
+/** Ruang kosong setelah baris terakhir (di atas Bottom Nav / tepi layar). */
+export const LIST_BOTTOM_GAP = 36;
 
 type ListProps = {
   rows: TxRow[];
   header: ReactElement;
   empty?: ReactElement;
   /** Tinggi ruang kosong setelah baris terakhir. */
-  footerHeight: number;
+  footerHeight?: number;
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   meta?: (t: TxListItem) => string;
   onDelete?: (t: TxListItem) => void;
   keyboardAware?: boolean;
+  /** Infinite scroll: dipanggil saat mendekati akhir daftar. */
+  onLoadMore?: () => void;
+  /** Masih ada halaman berikutnya (indikator kecil di bawah daftar). */
+  hasMore?: boolean;
 };
 
-export function TxRowsList({ rows, header, empty, footerHeight, onScroll, meta, onDelete, keyboardAware }: ListProps) {
+export function TxRowsList({
+  rows,
+  header,
+  empty,
+  footerHeight = LIST_BOTTOM_GAP,
+  onScroll,
+  meta,
+  onDelete,
+  keyboardAware,
+  onLoadMore,
+  hasMore = false,
+}: ListProps) {
   const { colors } = useTheme();
-  const footer = <View style={{ height: footerHeight }} />;
-  const scrollProps = {
-    style: styles.flex,
-    onScroll,
-    scrollEventThrottle: 32,
-    ...(keyboardAware ? { keyboardShouldPersistTaps: 'handled' as const, keyboardDismissMode: 'on-drag' as const } : {}),
-  };
-
-  if (rows.length > RENDER_ALL_LIMIT) {
-    return (
-      <FlashList<TxRow>
-        {...scrollProps}
-        contentContainerStyle={{ backgroundColor: colors.canvas }}
-        data={rows}
-        keyExtractor={(r) => r.key}
-        getItemType={txRowType}
-        renderItem={({ item }) => <TxRowView row={item} meta={meta} onDelete={onDelete} />}
-        ListHeaderComponent={header}
-        ListEmptyComponent={empty}
-        ListFooterComponent={footer}
-        drawDistance={2000}
-      />
-    );
-  }
-
   return (
-    <ScrollView {...scrollProps} contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}>
-      {header}
-      {rows.length === 0
-        ? empty
-        : rows.map((r) => <TxRowView key={r.key} row={r} meta={meta} onDelete={onDelete} />)}
-      {footer}
-    </ScrollView>
+    <FlashList<TxRow>
+      style={styles.flex}
+      contentContainerStyle={{ backgroundColor: colors.canvas }}
+      data={rows}
+      keyExtractor={(r) => r.key}
+      getItemType={txRowType}
+      renderItem={({ item }) => <TxRowView row={item} meta={meta} onDelete={onDelete} />}
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
+      ListFooterComponent={
+        <View style={[styles.footer, { height: footerHeight }]}>
+          {hasMore && <ActivityIndicator color={colors.textSecondary} accessibilityLabel="Memuat transaksi lainnya" />}
+        </View>
+      }
+      onEndReached={hasMore ? onLoadMore : undefined}
+      onEndReachedThreshold={0.5}
+      onScroll={onScroll}
+      scrollEventThrottle={32}
+      keyboardShouldPersistTaps={keyboardAware ? 'handled' : undefined}
+      keyboardDismissMode={keyboardAware ? 'on-drag' : undefined}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flexGrow: 1 },
   pad: { paddingHorizontal: 20 },
-  // Header hari ringkas: tinggi 36, jarak antar hari 16.
-  day: { height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  // Header hari ringkas: tinggi 32, jarak antar hari 12.
+  day: { height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dayTitle: { flexShrink: 1 },
-  dayGap: { marginTop: 16 },
+  dayGap: { marginTop: 12 },
   segment: { borderLeftWidth: 1, borderRightWidth: 1, overflow: 'hidden' },
-  top: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  bottom: { borderBottomWidth: 1, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  top: { borderTopWidth: 1, borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  bottom: { borderBottomWidth: 1, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
   divider: { height: 1 },
+  // Indikator di bagian atas ruang kosong bawah.
+  footer: { alignItems: 'center', paddingTop: 12 },
 });

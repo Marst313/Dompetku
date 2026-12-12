@@ -28,6 +28,7 @@ export function TemplateActionsSheet({ template, onClose }: Props) {
   return (
     <BottomSheet
       visible={!!template}
+      scrollable
       title={template?.label ?? ''}
       subtitle={template ? templateMeta(template) : undefined}
       icon={icon ? <IconChip icon={icon.name} color={categoryColors[icon.color]} size={48} /> : undefined}

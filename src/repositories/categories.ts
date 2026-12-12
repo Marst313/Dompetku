@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import { categories, type Category, type CategoryKind } from '@/db/schema';
 import type { Db } from '@/db/types';
+import { MAX_NAME, MAX_SHORT } from '@/lib/limits';
 import { uuidv7 } from '@/lib/uuid';
 
 export type CategoryNode = Category & { children: Category[] };
@@ -40,7 +41,7 @@ export const categoryLabel = (c: Pick<Category, 'name' | 'shortName'>) => c.shor
 export function createSubcategory(db: Db, parentId: string, rawName: string, now = Date.now()): Category {
   const name = rawName.trim().replace(/\s+/g, ' ');
   if (!name) throw new CategoryError('Nama sub kategori belum diisi');
-  if (name.length > 40) throw new CategoryError('Nama sub kategori maksimal 40 karakter');
+  if (name.length > MAX_NAME) throw new CategoryError(`Nama sub kategori maksimal ${MAX_NAME} karakter`);
 
   return db.transaction((tx) => {
     const parent = tx.select().from(categories).where(eq(categories.id, parentId)).get();
@@ -88,9 +89,6 @@ export function createSubcategory(db: Db, parentId: string, rawName: string, now
 }
 
 // ── Kelola kategori (06 → Kelola) ──────────────────────────────────────────
-
-const MAX_NAME = 40;
-const MAX_SHORT = 12;
 
 const cleanName = (raw: string) => raw.trim().replace(/\s+/g, ' ');
 

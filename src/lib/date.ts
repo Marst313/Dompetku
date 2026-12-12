@@ -5,7 +5,7 @@
  */
 
 export const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'] as const;
 export const DAY_NAMES_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] as const;
@@ -68,18 +68,19 @@ export function fromWibParts(year: number, month: number, day = 1, hours = 0, mi
   return Date.UTC(year, month, day, hours, minutes, seconds) - WIB_OFFSET_MS;
 }
 
-const pad = (n: number) => n.toString().padStart(2, '0');
+/** `7` → `07`. */
+export const pad2 = (n: number) => n.toString().padStart(2, '0');
 
 /** `YYYY-MM-DD` (WIB) — kunci grup harian & `gold_prices.price_date`. */
 export function dayKey(epochMs: number): string {
   const p = toWibParts(epochMs);
-  return `${p.year}-${pad(p.month + 1)}-${pad(p.day)}`;
+  return `${p.year}-${pad2(p.month + 1)}-${pad2(p.day)}`;
 }
 
 /** `Rab, 25 Nov · 12:30` */
 export function formatDateTime(epochMs: number): string {
   const p = toWibParts(epochMs);
-  return `${DAY_NAMES_SHORT[p.weekday]}, ${p.day} ${MONTH_NAMES_SHORT[p.month]} · ${pad(p.hours)}:${pad(p.minutes)}`;
+  return `${DAY_NAMES_SHORT[p.weekday]}, ${p.day} ${MONTH_NAMES_SHORT[p.month]} · ${pad2(p.hours)}:${pad2(p.minutes)}`;
 }
 
 /** `Selasa, 24 Nov` — header grup Riwayat. */
@@ -103,7 +104,7 @@ export function formatMonthYear(epochMs: number): string {
 /** `12:30` */
 export function formatTime(epochMs: number): string {
   const p = toWibParts(epochMs);
-  return `${pad(p.hours)}:${pad(p.minutes)}`;
+  return `${pad2(p.hours)}:${pad2(p.minutes)}`;
 }
 
 export function startOfDay(epochMs: number): number {
@@ -196,7 +197,7 @@ export function greeting(epochMs: number): string {
 export function formatRelativeDateTime(epochMs: number, now: number): string {
   const day = dayKey(epochMs);
   if (day === dayKey(now)) return `Hari ini, ${formatTime(epochMs)}`;
-  if (day === dayKey(now - 86_400_000)) return `Kemarin, ${formatTime(epochMs)}`;
+  if (day === dayKey(now - DAY_MS)) return `Kemarin, ${formatTime(epochMs)}`;
   return formatDateTime(epochMs);
 }
 

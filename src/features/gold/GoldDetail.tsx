@@ -4,17 +4,18 @@
  * (tanggal, Rp, gram, harga/gram efektif).
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
 import { HeaderFigure } from '@/components/HeaderFigure';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { Icon, type IconName } from '@/components/Icon';
 import { IconChip } from '@/components/IconChip';
 import { HeaderButton, ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeader } from '@/components/SectionHeader';
+import { SoftActionButton } from '@/components/SoftActionButton';
 import { db } from '@/db/client';
 import type { GoldLot } from '@/db/schema';
 import { useDbQuery } from '@/db/useDbQuery';
@@ -57,9 +58,7 @@ export function GoldDetail({ asset }: { asset: AssetView }) {
   const trade = (side: 'buy' | 'sell') => router.push({ pathname: '/emas/transaksi', params: { side, asset: asset.id } });
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas, paddingBottom }]}
@@ -114,9 +113,9 @@ export function GoldDetail({ asset }: { asset: AssetView }) {
           </View>
 
           <View style={styles.actions}>
-            <Action icon="plusSm" label="Beli" onPress={() => trade('buy')} />
-            <Action icon="arrowUp" label="Jual" onPress={() => trade('sell')} />
-            <Action icon="edit" label="Samakan" onPress={() => setCorrecting(true)} />
+            <SoftActionButton icon="plusSm" label="Beli" onPress={() => trade('buy')} />
+            <SoftActionButton icon="arrowUp" iconSize={16} label="Jual" onPress={() => trade('sell')} />
+            <SoftActionButton icon="edit" label="Samakan" onPress={() => setCorrecting(true)} />
           </View>
           <AppText variant="caption" color="textSecondary" style={styles.note}>
             Hanya mencatat. Beli/jual sebenarnya tetap di aplikasi Pegadaian Digital.
@@ -158,7 +157,7 @@ export function GoldDetail({ asset }: { asset: AssetView }) {
           setDevClosed(true);
         }}
       />
-    </View>
+    </HeaderScreen>
   );
 }
 
@@ -233,24 +232,8 @@ function LotList({ lots, hidden, onPress }: { lots: GoldLot[]; hidden: boolean; 
   );
 }
 
-function Action({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.action, { backgroundColor: colors.primarySoft, opacity: pressed ? 0.7 : 1 }]}>
-      <Icon name={icon} color={colors.primary} size={icon === 'arrowUp' ? 16 : 20} />
-      <AppText variant="labelMedium" color="primary" numberOfLines={1}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   body: { padding: 20, gap: 16 },
   card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
@@ -258,7 +241,6 @@ const styles = StyleSheet.create({
   divided: { borderTopWidth: 1 },
   flex: { flex: 1 },
   actions: { flexDirection: 'row', gap: 8, marginBottom: -8 },
-  action: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   note: { paddingHorizontal: 4 },
   section: { gap: 4 },
   divider: { height: 1 },

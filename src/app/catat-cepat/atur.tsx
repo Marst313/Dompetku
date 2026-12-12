@@ -3,13 +3,13 @@
  * kartu daftar `Card · Transaksi`, dan sheet aksi template.
  */
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
 import { HeaderFigure } from '@/components/HeaderFigure';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { Icon } from '@/components/Icon';
 import { IconChip } from '@/components/IconChip';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -33,9 +33,7 @@ export default function AturCatatCepatScreen() {
   const templates = useDbQuery(() => listQuickTemplates(db), ['quick_templates', 'categories', 'assets'], []);
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}
@@ -96,13 +94,12 @@ export default function AturCatatCepatScreen() {
       </ScrollView>
 
       <TemplateActionsSheet template={selected} onClose={() => setSelected(null)} />
-    </View>
+    </HeaderScreen>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   body: { padding: 20, gap: 12 },
   note: { paddingHorizontal: 4 },

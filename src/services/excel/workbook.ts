@@ -1,9 +1,9 @@
 /** Baca/tulis .xlsx dengan SheetJS, langsung di HP (§3, §8.6–8.7). */
 import * as XLSX from 'xlsx';
 
-import { fromWibParts } from '@/lib/date';
+import { DAY_MS, fromWibParts, WIB_OFFSET_MS } from '@/lib/date';
 
-import { EXCEL_COLUMNS } from './format';
+import { EXCEL_COLUMNS, EXCEL_EPOCH_DAYS } from './format';
 
 /**
  * SheetJS menulis `console.error("Bad uncompressed size …")` untuk zip yang memakai data descriptor
@@ -34,7 +34,7 @@ export function readSheetRows(bytes: Uint8Array): unknown[][] {
 
 /** Epoch → serial Excel (jam lokal WIB). */
 export function epochToExcelSerial(epochMs: number): number {
-  return (epochMs + 7 * 3600_000) / 86_400_000 + 25569;
+  return (epochMs + WIB_OFFSET_MS) / DAY_MS + EXCEL_EPOCH_DAYS;
 }
 
 /** Template impor: 12 kolom + 2 contoh baris (§9 08 Impor, langkah "1 Template"). */

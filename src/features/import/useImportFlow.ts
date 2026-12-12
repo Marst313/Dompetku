@@ -2,15 +2,14 @@ import { useState } from 'react';
 
 import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
+import { MAX_IMPORT_ROWS as MAX_ROWS } from '@/lib/limits';
+import { userMessage } from '@/lib/safely';
 import { canUndo, commitImport, lastImport, undoImport, type CommitResult } from '@/services/excel/commit';
 import { parseSheet, type ParseResult } from '@/services/excel/parse';
 import { planImport, validRowCount, type ImportPlan } from '@/services/excel/plan';
 import { readSheetRows } from '@/services/excel/workbook';
 
 import { FileReadError, pickExcelFile, readLocalFile, type PickedFile } from './files';
-
-/** Batas wajar baris (§8.6). */
-const MAX_ROWS = 20_000;
 
 export type ImportState =
   | { status: 'idle' }
@@ -54,7 +53,7 @@ export function useImportFlow() {
     } catch (e) {
       setState({
         status: 'error',
-        message: e instanceof FileReadError ? e.message : 'File belum bisa dibaca. Coba pilih ulang.',
+        message: userMessage(e, [FileReadError], 'File belum bisa dibaca. Coba pilih ulang.'),
       });
     }
   };

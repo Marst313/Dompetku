@@ -4,11 +4,12 @@
  * supaya perpindahan (mis. Pilih aset → Aset baru) tidak membuka modal kedua.
  */
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { PrimaryButton } from '@/components/Button';
+import { Chip } from '@/components/Chip';
 import { Icon } from '@/components/Icon';
 import type { Asset } from '@/db/schema';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -26,6 +27,8 @@ type TextFieldFormProps = {
   onSubmit: (value: string) => string | null;
   /** Izinkan menyimpan teks kosong (mis. menghapus catatan). */
   allowEmpty?: boolean;
+  /** Saran untuk teks saat ini (mis. catatan dari riwayat); mengetuk saran mengisi teks. */
+  suggest?: (text: string) => string[];
 };
 
 export function TextFieldForm({
@@ -36,10 +39,18 @@ export function TextFieldForm({
   submitLabel,
   onSubmit,
   allowEmpty,
+  suggest,
 }: TextFieldFormProps) {
   const { colors } = useTheme();
   const [text, setText] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const query = text.trim();
+  const suggestions = useMemo(() => (suggest ? suggest(query) : []), [suggest, query]);
+
+  const change = (t: string) => {
+    setText(t);
+    if (error) setError(null);
+  };
 
   const submit = () => {
     if (!allowEmpty && !text.trim()) return;
@@ -54,10 +65,7 @@ export function TextFieldForm({
         </AppText>
         <TextInput
           value={text}
-          onChangeText={(t) => {
-            setText(t);
-            if (error) setError(null);
-          }}
+          onChangeText={change}
           autoFocus
           placeholder={placeholder}
           placeholderTextColor={colors.textSecondary}
@@ -81,6 +89,18 @@ export function TextFieldForm({
           </AppText>
         )}
       </View>
+      {suggestions.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="always"
+          accessibilityLabel="Saran dari riwayat"
+          contentContainerStyle={styles.suggestions}>
+          {suggestions.map((s) => (
+            <Chip key={s} label={s} onPress={() => change(s.slice(0, maxLength))} />
+          ))}
+        </ScrollView>
+      )}
       <PrimaryButton label={submitLabel} onPress={submit} disabled={!allowEmpty && !text.trim()} />
     </>
   );
@@ -189,6 +209,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     paddingVertical: 0,
   },
+  suggestions: { gap: 8 },
   listScroll: { flexGrow: 0 },
   card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   divider: { height: 1 },

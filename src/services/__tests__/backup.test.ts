@@ -115,6 +115,17 @@ describe('backup & pulihkan (§11)', () => {
     expect(dump(db)).toEqual(before);
   });
 
+  it('menolak backup berisi nilai jenis yang tidak dikenal (data tidak berubah)', async () => {
+    const { db } = await seeded();
+    const { db: other } = await seeded();
+    other.run(sql`UPDATE assets SET type = 'crypto' WHERE name = 'Tunai'`);
+    const path = tmpPath();
+    other.run(sql`VACUUM INTO ${path}`);
+    const before = dump(db);
+    expect(() => read(path, (r) => restoreDbBackup(db, r))).toThrow(/tidak dikenali/);
+    expect(dump(db)).toEqual(before);
+  });
+
   it('.xlsx: pratinjau tidak mengubah data; pulihkan menimpa semua', async () => {
     const { db, emas } = await seeded();
     const bytes = exportWorkbook(db, { includeTransfers: true });

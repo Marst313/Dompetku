@@ -7,11 +7,12 @@ import { z } from 'zod';
 
 import { assets, categories, transactions, type Transaction } from '@/db/schema';
 import type { Db } from '@/db/types';
+import { MAX_AMOUNT, MAX_NOTE } from '@/lib/limits';
 import { uuidv7 } from '@/lib/uuid';
 import { upsertQuickTemplate } from '@/repositories/quickTemplates';
 
 /** Batas nominal: 1 kuadriliun Rupiah — jauh di atas kebutuhan, aman untuk Number. */
-export const MAX_AMOUNT = 999_999_999_999_999;
+export { MAX_AMOUNT };
 
 export const newTransactionSchema = z
   .object({
@@ -25,7 +26,7 @@ export const newTransactionSchema = z
       .int('Nominal harus bilangan bulat')
       .positive('Isi nominal lebih dari Rp0')
       .max(MAX_AMOUNT, 'Nominal terlalu besar'),
-    note: z.string().trim().max(200, 'Catatan maksimal 200 karakter').default(''),
+    note: z.string().trim().max(MAX_NOTE, `Catatan maksimal ${MAX_NOTE} karakter`).default(''),
     occurredAt: z.number().int(),
     saveAsQuickTemplate: z.boolean().default(false),
     source: z.enum(['manual', 'quick']).default('manual'),

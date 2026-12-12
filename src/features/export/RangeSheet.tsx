@@ -7,10 +7,8 @@ import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { PrimaryButton } from '@/components/Button';
 import { Icon } from '@/components/Icon';
-import { formatDateShort, startOfDay } from '@/lib/date';
+import { DAY_MS as DAY, formatDateShort, startOfDay } from '@/lib/date';
 import { useTheme } from '@/theme/ThemeProvider';
-
-const DAY = 86_400_000;
 
 type Props = {
   visible: boolean;

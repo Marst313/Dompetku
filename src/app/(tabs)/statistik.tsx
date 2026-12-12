@@ -3,13 +3,13 @@
  * Mingguan, Tahunan, Total mengikuti pola yang sama (tab = ukuran batang).
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { SectionHeader } from '@/components/SectionHeader';
 import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
@@ -49,7 +49,7 @@ export default function StatistikScreen() {
   const anchor = anchors[tab] ?? now;
   const win = buildWindow(tab, anchor, now, range.first);
   const daily = useDbQuery(() => dailyTotals(db, win.from, win.to), ['transactions'], [win.from, win.to]);
-  const buckets = useMemo(() => fillBuckets(win, daily), [win.from, win.to, daily]); // eslint-disable-line react-hooks/exhaustive-deps
+  const buckets = useMemo(() => fillBuckets(win, daily), [tab, win.from, win.to, daily]); // eslint-disable-line react-hooks/exhaustive-deps -- `win` dibuat ulang tiap render; isinya ditentukan tab + rentang
   // Semua kategori untuk donat (proporsi benar); daftar di bawahnya hanya 5 teratas.
   const allCategories = useDbQuery(
     () => categoryBreakdown(db, win.from, win.to),
@@ -86,9 +86,7 @@ export default function StatistikScreen() {
   const empty = income === 0 && expense === 0;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}
@@ -163,7 +161,7 @@ export default function StatistikScreen() {
         }}
         onClose={() => setSheetOpen(false)}
       />
-    </View>
+    </HeaderScreen>
   );
 }
 
@@ -180,7 +178,6 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   body: { paddingTop: 20, paddingHorizontal: 20, gap: 16 },
   chartCard: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },

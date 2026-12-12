@@ -35,8 +35,11 @@ function subscribe(fn: () => void) {
   };
 }
 
-/** Versi gabungan tabel-tabel; berubah bila salah satunya berubah. */
-function useTablesVersion(tables: readonly string[]): string {
+/**
+ * Versi gabungan tabel-tabel; berubah bila salah satunya berubah.
+ * Dipakai langsung sebagai dependensi memo yang membaca database dengan cara lain.
+ */
+export function useDbVersion(tables: readonly string[]): string {
   const key = tables.join('|');
   return useSyncExternalStore(subscribe, () => key + ':' + tables.map((t) => versions.get(t) ?? 0).join(','));
 }
@@ -47,7 +50,7 @@ function useTablesVersion(tables: readonly string[]): string {
  * @param deps   nilai lain yang dipakai `run` (filter, tanggal, …)
  */
 export function useDbQuery<T>(run: () => T, tables: readonly string[], deps: readonly unknown[]): T {
-  const version = useTablesVersion(tables);
+  const version = useDbVersion(tables);
   // Satu kunci gabungan: versi tabel + nilai filter (deps berupa nilai primitif / serialisable).
   const key = `${version}|${JSON.stringify(deps)}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps

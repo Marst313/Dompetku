@@ -3,11 +3,10 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
+import { formatMegabytes, MAX_IMPORT_BYTES } from '@/lib/limits';
 import { templateBytes } from '@/services/excel/workbook';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-/** Batas wajar file (§8.6: 20.000 baris ≈ beberapa MB). */
-const MAX_BYTES = 15 * 1024 * 1024;
 
 export type PickedFile = { name: string; bytes: Uint8Array };
 
@@ -23,7 +22,9 @@ export async function pickExcelFile(): Promise<PickedFile | null> {
   if (res.canceled || !res.assets?.length) return null;
   const asset = res.assets[0];
   if (!/\.xlsx?$/i.test(asset.name)) throw new FileReadError(`“${asset.name}” bukan file Excel (.xlsx).`);
-  if (asset.size && asset.size > MAX_BYTES) throw new FileReadError('File terlalu besar (maks. 15 MB).');
+  if (asset.size && asset.size > MAX_IMPORT_BYTES) {
+    throw new FileReadError(`File terlalu besar (maks. ${formatMegabytes(MAX_IMPORT_BYTES)}).`);
+  }
   try {
     const bytes = await new File(asset.uri).bytes();
     return { name: asset.name, bytes };

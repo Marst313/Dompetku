@@ -3,7 +3,6 @@
  * Total aset, ringkasan bulan ini, chip Catat Cepat, transaksi terbaru.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -11,6 +10,7 @@ import { AppText } from '@/components/AppText';
 import { BrandHeader } from '@/components/BrandHeader';
 import { CardChip } from '@/components/CardChip';
 import { EmptyState } from '@/components/EmptyState';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { SectionHeader } from '@/components/SectionHeader';
 import { TransactionCard, TransactionItem } from '@/components/TransactionItem';
 import { db } from '@/db/client';
@@ -74,9 +74,7 @@ export default function BerandaScreen() {
 
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}
@@ -176,13 +174,12 @@ export default function BerandaScreen() {
       <RemindersSheet visible={remindersOpen} onClose={() => setRemindersOpen(false)} />
       <QuickEntrySheet template={quick} onClose={() => setQuick(null)} initialAmount={devAmount} />
       <TemplateActionsSheet template={actions} onClose={() => setActions(null)} />
-    </View>
+    </HeaderScreen>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   // Figma `Body`: pad 20 atas, 20 kiri, 0 kanan (chip menggulir sampai tepi), gap 24.
   body: { paddingTop: 20, paddingLeft: 20, gap: 24 },

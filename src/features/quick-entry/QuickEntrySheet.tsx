@@ -17,6 +17,7 @@ import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
 import { formatRelativeDateTime } from '@/lib/date';
 import { formatNumber, formatRupiah } from '@/lib/money';
+import { userMessage } from '@/lib/safely';
 import { templateHistory, templateMeta, type QuickTemplateItem } from '@/repositories/quickTemplates';
 import { saveQuickEntry, undoQuickEntry } from '@/services/quickEntry';
 import { TransactionValidationError } from '@/services/transactions';
@@ -97,7 +98,7 @@ function Body({
         onAction: () => undoQuickEntry(db, template.id, res),
       });
     } catch (e) {
-      setError(e instanceof TransactionValidationError ? e.message : 'Belum tersimpan. Coba sekali lagi.');
+      setError(userMessage(e, [TransactionValidationError], 'Belum tersimpan. Coba sekali lagi.'));
     }
   };
 

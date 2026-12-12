@@ -1,4 +1,4 @@
-import { dayKey, formatMonthShort, formatTime } from '@/lib/date';
+import { dayKey, formatDayHeader, formatMonthShort, formatTime, toWibParts } from '@/lib/date';
 import { formatNumber } from '@/lib/money';
 import type { TxListItem } from '@/repositories/transactions';
 
@@ -29,10 +29,23 @@ export function historyCaption(h: { count: number; first: number | null; last: n
   return `${formatNumber(h.count)} transaksi · ${a === b ? a : `${a}–${b}`}`;
 }
 
-/** Meta baris Riwayat: `Transportasi › Kereta · Tunai · 11:25`. */
+/**
+ * Meta baris Riwayat: `Transportasi › Kereta · Tunai · 11:25`.
+ * Bila judul baris sudah nama sub kategori (tanpa catatan), sub tidak ditulis dua kali: `Transportasi · Tunai · 11:25`.
+ */
 export function historyMeta(t: TxListItem): string {
   const time = formatTime(t.occurredAt);
   if (t.type === 'transfer') return `${t.assetName} → ${t.toAssetName ?? '—'} · ${time}`;
-  const cat = t.categoryName ? (t.subcategoryName ? `${t.categoryName} › ${t.subcategoryName}` : t.categoryName) : 'Edit saldo';
+  const showSub = t.subcategoryName && t.note;
+  const cat = t.categoryName ? (showSub ? `${t.categoryName} › ${t.subcategoryName}` : t.categoryName) : 'Edit saldo';
   return `${cat} · ${t.assetName} · ${time}`;
+}
+
+/** Judul hari untuk riwayat lintas tahun: tahun ditulis bila bukan tahun ini (`Selasa, 30 Des 2025`). */
+export function dayTitleWithYear(now: number): (date: number) => string {
+  const thisYear = toWibParts(now).year;
+  return (date) => {
+    const y = toWibParts(date).year;
+    return y === thisYear ? formatDayHeader(date) : `${formatDayHeader(date)} ${y}`;
+  };
 }

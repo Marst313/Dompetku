@@ -7,6 +7,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { assets, categories, goldLots, transactions, type AssetType, type CategoryKind, type TransactionType } from '@/db/schema';
 import type { Db } from '@/db/types';
 import { dayKey } from '@/lib/date';
+import { MAX_AMOUNT, MAX_MILLIGRAMS } from '@/lib/limits';
 import { splitEmojiName } from '@/lib/emoji';
 import { hash53 } from '@/lib/hash';
 import { guessAssetType } from '@/repositories/assets';
@@ -178,6 +179,10 @@ export function planImport(db: Db, parsed: ParseResult, opts: PlanOptions): Impo
     // ── baris gram emas (§15.1): bukan transaksi Rupiah ──
     if (sameName(r.asset, GOLD_GRAM_NAME) || sameName(r.category, GOLD_GRAM_NAME)) {
       const milligrams = Math.round(r.value * 1000);
+      if (milligrams > MAX_MILLIGRAMS) {
+        fail(r.row, 'jumlah gram terlalu besar');
+        continue;
+      }
       // Gram masuk: pendapatan ke "Emas Per Gram" atau transfer ke "Emas Per Gram". Keluar: lainnya.
       const side: 'buy' | 'sell' =
         sameName(r.category, GOLD_GRAM_NAME) || (sameName(r.asset, GOLD_GRAM_NAME) && kind === 'income') ? 'buy' : 'sell';
@@ -211,6 +216,10 @@ export function planImport(db: Db, parsed: ParseResult, opts: PlanOptions): Impo
     const amount = Math.round(r.value);
     if (amount <= 0) {
       fail(r.row, 'IDR harus lebih dari 0');
+      continue;
+    }
+    if (amount > MAX_AMOUNT) {
+      fail(r.row, 'IDR terlalu besar');
       continue;
     }
     const isGoldAsset = assetType(aRef) === 'gold';

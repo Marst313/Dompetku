@@ -5,7 +5,6 @@
  */
 import Constants from 'expo-constants';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -13,6 +12,7 @@ import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Chip } from '@/components/Chip';
 import { DetailCard, DetailRow } from '@/components/DetailCard';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { Icon, type IconName } from '@/components/Icon';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeader } from '@/components/SectionHeader';
@@ -34,6 +34,7 @@ import { RestoreSheet, type RestoreTarget } from '@/features/backup/RestoreSheet
 import { GoldPriceSheet } from '@/features/gold/sheets';
 import { formatDateTime } from '@/lib/date';
 import { formatRupiah } from '@/lib/money';
+import { userMessage } from '@/lib/safely';
 import { useHeaderStatusBar } from '@/lib/useHeaderStatusBar';
 import { BackupError, inspectDbBackup, inspectXlsxBackup, lastBackupAt } from '@/services/backup';
 import { latestGoldPrice } from '@/services/gold';
@@ -72,7 +73,8 @@ export default function PengaturanScreen() {
       await fn();
     } catch (e) {
       if (__DEV__) console.warn('[pengaturan]', label, e, (e as { cause?: unknown })?.cause);
-      Alert.alert(label, e instanceof BackupError || e instanceof Error ? e.message : 'Coba sekali lagi.');
+      // Pesan teknis (galat SQLite/berkas) tidak ditampilkan apa adanya ke pengguna.
+      Alert.alert(label, userMessage(e, [BackupError], 'Coba sekali lagi.'));
     }
   };
 
@@ -102,16 +104,14 @@ export default function PengaturanScreen() {
       } else {
         const bytes = await picked.file.bytes();
         const p = inspectXlsxBackup(db, bytes, picked.name);
-        const times = p.plan.transactions.map((t) => t.occurredAt);
-        setRestore({
-          kind: 'xlsx',
-          name: picked.name,
-          bytes,
-          rows: p.rows,
-          failed: p.failed,
-          first: times.length ? Math.min(...times) : null,
-          last: times.length ? Math.max(...times) : null,
-        });
+        // Loop, bukan Math.min(...times): spread ribuan argumen bisa membuat stack overflow.
+        let first: number | null = null;
+        let last: number | null = null;
+        for (const { occurredAt } of p.plan.transactions) {
+          if (first === null || occurredAt < first) first = occurredAt;
+          if (last === null || occurredAt > last) last = occurredAt;
+        }
+        setRestore({ kind: 'xlsx', name: picked.name, bytes, rows: p.rows, failed: p.failed, first, last });
       }
     });
 
@@ -133,9 +133,7 @@ export default function PengaturanScreen() {
   }, [dev.devbackup, dev.devrestore]);
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas, paddingBottom }]}
@@ -282,12 +280,14 @@ export default function PengaturanScreen() {
               icon="trash"
               label="Hapus backup"
               danger
-              onPress={() => {
-                deleteBackup(selected);
-                setSelected(null);
-                refresh();
-                showSnackbar({ message: 'Backup dihapus' });
-              }}
+              onPress={() =>
+                run('Backup belum terhapus', () => {
+                  deleteBackup(selected);
+                  setSelected(null);
+                  refresh();
+                  showSnackbar({ message: 'Backup dihapus' });
+                })
+              }
             />
           </View>
         )}
@@ -302,7 +302,7 @@ export default function PengaturanScreen() {
         }}
       />
       <GoldPriceSheet visible={priceOpen} last={price} onClose={() => setPriceOpen(false)} />
-    </View>
+    </HeaderScreen>
   );
 }
 
@@ -345,7 +345,6 @@ function ActionRow({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   body: { padding: 20, paddingTop: 8, gap: 16 },
   section: { gap: 4 },

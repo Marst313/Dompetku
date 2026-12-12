@@ -3,11 +3,11 @@
  * kartu Emas, lalu daftar aset per kelompok dengan gaya `Card · Transaksi`.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { Icon, type IconName } from '@/components/Icon';
 import { IconChip } from '@/components/IconChip';
 import { PeriodHeader } from '@/components/PeriodHeader';
@@ -66,9 +66,7 @@ export default function AsetScreen() {
     .join(' · ');
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}
@@ -195,7 +193,7 @@ export default function AsetScreen() {
           setDevClosed(true);
         }}
       />
-    </View>
+    </HeaderScreen>
   );
 }
 
@@ -297,7 +295,6 @@ function ArrowButton({ icon, label, disabled, onPress }: { icon: IconName; label
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   figure: { paddingHorizontal: 20, gap: 4 },
   figureLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },

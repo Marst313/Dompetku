@@ -3,8 +3,9 @@
  * Header toleran urutan & huruf besar/kecil; kolom "Aset" kedua (Aset.1) diabaikan.
  */
 import { WIB_OFFSET_MS } from '@/lib/date';
+import { MAX_NAME, MAX_NOTE } from '@/lib/limits';
 
-import { TYPE_LABELS } from './format';
+import { EXCEL_EPOCH_DAYS, TYPE_LABELS } from './format';
 
 export type RawRow = {
   /** Nomor baris di Excel (1 = header). */
@@ -62,7 +63,7 @@ const str = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim
 
 /** Serial tanggal Excel (hari sejak 1899-12-30, jam lokal WIB) → epoch ms UTC, dibulatkan ke detik. */
 export function excelSerialToEpoch(serial: number): number {
-  return Math.round((serial - 25569) * 86400) * 1000 - WIB_OFFSET_MS;
+  return Math.round((serial - EXCEL_EPOCH_DAYS) * 86400) * 1000 - WIB_OFFSET_MS;
 }
 
 /** Tanggal teks: `yyyy-mm-dd[ hh:mm[:ss]]` atau `dd/mm/yyyy[ hh:mm[:ss]]` (WIB). */
@@ -113,7 +114,9 @@ export function parseSheet(aoa: unknown[][]): ParseResult {
 
   const col: Partial<Record<Key, number>> = {};
   aoa[headerIndex].forEach((c, i) => {
-    const key = HEADER_ALIASES[str(c).toLowerCase().replace(/\s+/g, ' ')];
+    const label = str(c).toLowerCase().replace(/\s+/g, ' ');
+    // hasOwn: judul kolom seperti "constructor" tidak boleh terbaca sebagai properti prototipe.
+    const key = Object.hasOwn(HEADER_ALIASES, label) ? HEADER_ALIASES[label] : undefined;
     if (key && col[key] === undefined) col[key] = i; // kolom "Aset" kedua diabaikan
   });
   const missing = REQUIRED.filter((r) => col[r.key] === undefined).map((r) => r.label);
@@ -170,6 +173,12 @@ export function parseSheet(aoa: unknown[][]): ParseResult {
       fail(`IDR harus lebih dari 0 (tertulis ${str(rawValue)})`);
       continue;
     }
+    const subcategory = str(get(r, 'sub'));
+    const tooLong = [asset, category, subcategory].find((n) => n.length > MAX_NAME);
+    if (tooLong) {
+      fail(`nama “${tooLong.slice(0, 20)}…” lebih dari ${MAX_NAME} karakter`);
+      continue;
+    }
     const currency = str(get(r, 'mata'));
     if (currency && currency.toUpperCase() !== 'IDR') {
       fail(`mata uang “${currency}” belum didukung`);
@@ -181,12 +190,13 @@ export function parseSheet(aoa: unknown[][]): ParseResult {
       occurredAt,
       asset,
       category,
-      subcategory: str(get(r, 'sub')),
-      note: str(get(r, 'catatan')),
+      subcategory,
+      // Dipotong ke batas catatan aplikasi (sama dengan form).
+      note: str(get(r, 'catatan')).slice(0, MAX_NOTE),
       value,
       typeLabel: typeLabel as RawRow['typeLabel'],
       flagged: TRUTHY.has(str(get(r, 'menandai')).toLowerCase()),
-      description: str(get(r, 'deskripsi')),
+      description: str(get(r, 'deskripsi')).slice(0, MAX_NOTE),
     });
   }
 

@@ -3,7 +3,7 @@ import type { IconName } from '@/components/Icon';
 import { sql } from 'drizzle-orm';
 
 import type { Db } from '@/db/types';
-import { formatDateShort } from '@/lib/date';
+import { DAY_MS, formatDateShort } from '@/lib/date';
 import { formatNumber } from '@/lib/money';
 import { BACKUP_REMIND_AFTER_MS, lastBackupAt } from '@/services/backup';
 import { goldHolding, incompleteLotCount, isPriceStale, latestGoldPrice, priceDayStart, primaryGoldAsset } from '@/services/gold';
@@ -25,7 +25,7 @@ export function buildReminders(db: Db, now: number): Reminder[] {
     out.push({
       key: 'backup',
       icon: 'archive',
-      title: last === null ? 'Belum pernah backup' : `Backup terakhir ${Math.floor((now - last) / 86_400_000)} hari lalu`,
+      title: last === null ? 'Belum pernah backup' : `Backup terakhir ${Math.floor((now - last) / DAY_MS)} hari lalu`,
       message: 'Data hanya ada di HP ini. Buat backup lalu simpan salinannya ke Drive/Files.',
       target: { kind: 'settings' },
     });

@@ -80,6 +80,20 @@ describe('parseSheet', () => {
       'Baris 16: mata uang “USD” belum didukung',
     ]);
   });
+  it('header bernama properti prototipe tidak dianggap kolom', () => {
+    const r = parseSheet([[...HEADER, 'constructor', '__proto__'], [...row(d(1), 'Tunai', 'Lainnya', '', '', 1000, 'Pengeluaran'), 'x', 'y']]);
+    expect(r.fileError).toBeUndefined();
+    expect(r.rows).toHaveLength(1);
+  });
+  it('nama lebih dari 40 karakter gagal; catatan dipotong 200 karakter', () => {
+    const r = parseSheet([
+      HEADER,
+      row(d(1), 'A'.repeat(41), 'Lainnya', '', '', 1000, 'Pengeluaran'),
+      row(d(2), 'Tunai', 'Lainnya', '', 'n'.repeat(250), 1000, 'Pengeluaran'),
+    ]);
+    expect(r.errors.map((e) => e.message)).toEqual([expect.stringMatching(/^Baris 2: nama .* lebih dari 40 karakter$/)]);
+    expect(r.rows[0].note).toHaveLength(200);
+  });
   it('angka teks berformat Indonesia', () => {
     const r = parseSheet([HEADER, row(d(1), 'Tunai', 'Lainnya', '', '', 'Rp 1.250.000', 'Pengeluaran')]);
     expect(r.rows[0].value).toBe(1250000);
@@ -117,6 +131,20 @@ describe('planImport', () => {
     expect(p.transactions.map((t) => t.row)).not.toContain(8);
     expect(p.transactions.map((t) => t.row)).not.toContain(11);
     expect(validRowCount(p)).toBe(11);
+  });
+  it('nominal & gram di atas batas → baris gagal', () => {
+    const aoa = [
+      HEADER,
+      row(d(1), 'Tunai', 'Lainnya', '', '', 1e20, 'Pengeluaran'),
+      row(d(2), 'Emas Per Gram', 'Lainnya', '', '', 200_000, 'Pendapatan'),
+      row(d(3), 'Tunai', 'Lainnya', '', '', 1000, 'Pengeluaran'),
+    ];
+    const p = planImport(db, parseSheet(aoa), { fileName: 'uji.xlsx', autoMatch: true });
+    expect(p.errors.map((e) => e.message)).toEqual([
+      expect.stringMatching(/^Baris 2: IDR terlalu besar/),
+      expect.stringMatching(/^Baris 3: jumlah gram terlalu besar/),
+    ]);
+    expect(p.transactions).toHaveLength(1);
   });
   it('pencocokan otomatis mati → baris dengan nama baru gagal', () => {
     const p = plan(sampleBytes(), false);

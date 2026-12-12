@@ -13,12 +13,13 @@ import {
   type ImportBatch,
 } from '@/db/schema';
 import type { Db } from '@/db/types';
+import { DAY_MS } from '@/lib/date';
 import { uuidv7 } from '@/lib/uuid';
 
 import { isCorrection, validRowCount, type ImportPlan, type Ref } from './plan';
 
 /** Impor bisa dibatalkan selama 24 jam (§8.6). */
-export const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const UNDO_WINDOW_MS = DAY_MS;
 
 export type CommitResult = { batchId: string; transactions: number; goldLots: number };
 

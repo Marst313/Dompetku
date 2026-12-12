@@ -2,7 +2,6 @@
  * 08 Ekspor & Impor — Figma 16:952 / 16:1167 (Ekspor) dan 16:1086 / 25:588 (Impor), Light & Dark.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -11,6 +10,7 @@ import { PrimaryButton } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { DetailCard, DetailRow } from '@/components/DetailCard';
 import { HeaderFigure } from '@/components/HeaderFigure';
+import { HeaderScreen } from '@/components/HeaderScreen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { useSnackbar } from '@/components/Snackbar';
@@ -19,12 +19,13 @@ import { ToggleCard } from '@/components/ToggleCard';
 import { db } from '@/db/client';
 import { ensureDefaults } from '@/db/seed';
 import { ExportForm, useExport } from '@/features/export/ExportForm';
-import { shareTemplate } from '@/features/import/files';
+import { FileReadError, shareTemplate } from '@/features/import/files';
 import { ColumnGuideSheet, ErrorsSheet } from '@/features/import/ImportSheets';
 import { useImportFlow } from '@/features/import/useImportFlow';
 import { useOnboarding } from '@/features/onboarding/OnboardingContext';
 import { formatDateShort, formatTime } from '@/lib/date';
 import { formatNumber } from '@/lib/money';
+import { safely, userMessage } from '@/lib/safely';
 import { useHeaderStatusBar } from '@/lib/useHeaderStatusBar';
 import { useNow } from '@/lib/useNow';
 import { UNDO_WINDOW_MS } from '@/services/excel/commit';
@@ -88,7 +89,7 @@ export default function EksporImporScreen() {
     try {
       await shareTemplate();
     } catch (e) {
-      Alert.alert('Template belum bisa dibagikan', e instanceof Error ? e.message : 'Coba lagi.');
+      Alert.alert('Template belum bisa dibagikan', userMessage(e, [FileReadError], 'Coba lagi.'));
     }
   };
 
@@ -132,10 +133,14 @@ export default function EksporImporScreen() {
         {
           text: 'Batalkan impor',
           style: 'destructive',
-          onPress: () => {
-            const n = flow.undo(batch.id);
-            showSnackbar({ message: `${formatNumber(n)} transaksi impor dihapus` });
-          },
+          onPress: () =>
+            safely(
+              () => {
+                const n = flow.undo(batch.id);
+                showSnackbar({ message: `${formatNumber(n)} transaksi impor dihapus` });
+              },
+              () => showSnackbar({ message: 'Impor belum bisa dibatalkan. Coba sekali lagi.' }),
+            ),
         },
       ],
     );
@@ -172,9 +177,7 @@ export default function EksporImporScreen() {
     : [];
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      {statusBar.style && <StatusBar style={statusBar.style} />}
-      <View style={[styles.overscroll, { backgroundColor: colors.header }]} />
+    <HeaderScreen statusBar={statusBar}>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { backgroundColor: colors.canvas }]}
@@ -308,13 +311,12 @@ export default function EksporImporScreen() {
 
       <ErrorsSheet visible={sheet === 'errors'} errors={preview?.plan.errors ?? []} onClose={() => setSheet(null)} />
       <ColumnGuideSheet visible={sheet === 'guide'} onClose={() => setSheet(null)} />
-    </View>
+    </HeaderScreen>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  overscroll: { position: 'absolute', top: 0, left: 0, right: 0, height: '50%' },
   content: { flexGrow: 1 },
   form: { paddingTop: 20, paddingHorizontal: 20, gap: 20 },
   field: { gap: 10 },

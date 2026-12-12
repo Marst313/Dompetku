@@ -13,7 +13,9 @@ const tx = (over: Partial<TxListItem>): TxListItem => ({
   categoryIcon: null,
   categoryColor: null,
   subcategoryName: null,
+  assetId: 'a-tunai',
   assetName: 'Tunai',
+  toAssetId: null,
   toAssetName: null,
   ...over,
 });

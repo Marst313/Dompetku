@@ -52,7 +52,17 @@ export function ScreenHeader({ title, onBack, onLayout, right, children }: Props
 }
 
 /** Tombol ikon kanan App bar (44, latar putih 16% seperti tombol kembali). */
-export function HeaderButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+export function HeaderButton({
+  icon,
+  label,
+  onPress,
+  iconSize,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  iconSize?: number;
+}) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -64,7 +74,7 @@ export function HeaderButton({ icon, label, onPress }: { icon: IconName; label: 
         styles.iconBtn,
         { backgroundColor: withAlpha(colors.textOnHeader, 0.16), opacity: pressed ? 0.7 : 1 },
       ]}>
-      <Icon name={icon} color={colors.textOnHeader} />
+      <Icon name={icon} color={colors.textOnHeader} size={iconSize} />
     </Pressable>
   );
 }

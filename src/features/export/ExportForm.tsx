@@ -12,10 +12,11 @@ import { DetailCard, DetailRow } from '@/components/DetailCard';
 import { ToggleCard } from '@/components/ToggleCard';
 import { db } from '@/db/client';
 import { useDbQuery } from '@/db/useDbQuery';
-import { shareXlsx } from '@/features/import/files';
+import { FileReadError, shareXlsx } from '@/features/import/files';
 import { ColumnGuideSheet } from '@/features/import/ImportSheets';
 import { formatDateShort, periodRange } from '@/lib/date';
 import { formatNumber } from '@/lib/money';
+import { userMessage } from '@/lib/safely';
 import { EXCEL_COLUMNS } from '@/services/excel/format';
 import { exportFileName, exportPreview, exportWorkbook, type ExportOptions, type ExportPreview } from '@/services/excel/export';
 
@@ -51,7 +52,7 @@ export function useExport(now: number) {
       await new Promise((r) => requestAnimationFrame(() => r(null)));
       await shareXlsx(exportWorkbook(db, options), exportFileName(Date.now()), 'Simpan hasil ekspor');
     } catch (e) {
-      Alert.alert('Ekspor belum berhasil', e instanceof Error ? e.message : 'Coba sekali lagi.');
+      Alert.alert('Ekspor belum berhasil', userMessage(e, [FileReadError], 'Coba sekali lagi.'));
     } finally {
       setBusy(false);
     }

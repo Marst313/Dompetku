@@ -42,7 +42,7 @@ type Props = {
   item: TxListItem;
   meta: string;
   onPress: () => void;
-  /** Baris ringkas (Riwayat & daftar panjang): ±58dp, IconChip 36, judul Label/Medium — muat lebih banyak per layar. */
+  /** Baris ringkas (Riwayat & daftar panjang): ±52dp, IconChip 32, judul Label/Medium — muat lebih banyak per layar. */
   compact?: boolean;
 };
 
@@ -65,7 +65,7 @@ export function TransactionItem({ item, meta, onPress, compact = false }: Props)
         compact && styles.rowCompact,
         { backgroundColor: pressed ? colors.chip : colors.card },
       ]}>
-      <IconChip icon={icon.name} color={categoryColors[icon.color]} size={compact ? 36 : 44} />
+      <IconChip icon={icon.name} color={categoryColors[icon.color]} size={compact ? 32 : 44} />
       <View style={[styles.text, compact && styles.textCompact]}>
         <AppText variant={compact ? 'labelMedium' : 'bodyStrong'} numberOfLines={1}>
           {title}
@@ -102,7 +102,8 @@ const styles = StyleSheet.create({
   // marginRight −2: iOS membulatkan lebar teks ke atas (166 → 166,33pt) sehingga teks yang
   // pas di Figma terpotong "…". Toleransi 2pt masuk ke celah 12 (tak terlihat); nominal tidak bergeser.
   text: { flex: 1, gap: 2, marginRight: -2 },
-  rowCompact: { gap: 10, paddingVertical: 10, paddingHorizontal: 14 },
+  // Tetap ≥ 48dp untuk sentuhan (8 + 32+ + 8, teks dua baris ±36).
+  rowCompact: { gap: 10, paddingVertical: 8, paddingHorizontal: 12 },
   textCompact: { gap: 0 },
   card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   divider: { height: 1 },

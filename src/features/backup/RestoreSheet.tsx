@@ -14,10 +14,11 @@ import { db } from '@/db/client';
 import { formatDateShort } from '@/lib/date';
 import { setSetting, SETTING } from '@/repositories/settings';
 import { formatNumber } from '@/lib/money';
+import { userMessage } from '@/lib/safely';
 import { BackupError, restoreDbBackup, restoreXlsxBackup, type BackupSummary } from '@/services/backup';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { createBackup, withBackupReader } from './files';
+import { createBackup, deleteBackup, rotateBackups, withBackupReader, type BackupEntry } from './files';
 
 export type RestoreTarget =
   | { kind: 'db'; name: string; uri: string; summary: BackupSummary }
@@ -67,22 +68,34 @@ function Body({ target, onClose, devAutoConfirm }: { target: RestoreTarget; onCl
           ['Rentang', range(target.first, target.last)],
         ];
 
-  const restore = () => {
-    setBusy(true);
+  const runRestore = () => {
+    let safety: BackupEntry | null = null;
+    let restored = false;
     try {
       const at = Date.now();
-      const safety = createBackup(at, '_sebelum-pulihkan');
+      // Tanpa rotasi dulu: berkas yang dipulihkan bisa jadi backup paling lama (akan terhapus bila dirotasi).
+      safety = createBackup(at, '_sebelum-pulihkan', { rotate: false });
       if (target.kind === 'db') withBackupReader(target.uri, (r) => restoreDbBackup(db, r));
       else restoreXlsxBackup(db, target.bytes, target.name);
+      restored = true;
       // Isi berkas ikut menimpa tabel settings → kembalikan waktu backup terakhir ke backup pengaman tadi.
       setSetting(db, SETTING.lastBackupAt, String(at));
+      rotateBackups();
       onClose();
       showSnackbar({ message: `Data dipulihkan. Data sebelumnya disimpan sebagai ${safety.name.replace('Dompetku_backup_', 'backup ')}` });
     } catch (e) {
       if (__DEV__) console.warn('[pulihkan]', e, (e as { cause?: unknown })?.cause);
-      setError(e instanceof BackupError ? e.message : 'Belum berhasil dipulihkan. Data sekarang tidak berubah.');
+      // Data tidak berubah (satu transaksi) → backup pengaman tidak diperlukan & tidak menggusur backup lain.
+      if (safety && !restored) deleteBackup(safety);
+      setError(userMessage(e, [BackupError], 'Belum berhasil dipulihkan. Data sekarang tidak berubah.'));
       setBusy(false);
     }
+  };
+
+  const restore = () => {
+    setBusy(true);
+    // Beri satu frame agar "Memulihkan…" tampil sebelum kerja berat (sinkron) dimulai.
+    requestAnimationFrame(runRestore);
   };
 
   useEffect(() => {

@@ -8,6 +8,7 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
 import { AppText } from '@/components/AppText';
 import { NAV_PAD_BOTTOM } from '@/components/BottomNav';
+import { safely } from '@/lib/safely';
 import { useBottomPadding } from '@/theme/insets';
 import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/tokens';
@@ -60,8 +61,10 @@ export function SnackbarProvider({ children }: PropsWithChildren) {
             {snack.actionLabel && (
               <Pressable
                 onPress={() => {
-                  snack.onAction?.();
+                  const action = snack.onAction;
                   setSnack(null);
+                  // Urungkan bisa gagal (mis. data sudah berubah) → beri tahu, jangan crash.
+                  if (action) safely(action, () => show({ message: 'Belum bisa diurungkan. Coba sekali lagi.' }));
                 }}
                 accessibilityRole="button"
                 hitSlop={8}

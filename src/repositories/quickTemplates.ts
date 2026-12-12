@@ -15,8 +15,8 @@ export type TemplateSource = {
   amount: number;
 };
 
-const eqOrNull = (col: AnySQLiteColumn, v: string | null): SQL =>
-  v === null ? isNull(col) : eq(col, v);
+/** `col = v`, atau `col IS NULL` bila v null (SQL `= NULL` selalu salah). */
+const eqOrNull = (col: AnySQLiteColumn, v: string | null): SQL => (v === null ? isNull(col) : eq(col, v));
 
 /**
  * Upsert template Catat Cepat berdasarkan (type, aset, aset tujuan, kategori, sub, catatan) — §8.3.
@@ -128,14 +128,13 @@ export function listQuickTemplates(db: Db): QuickTemplateItem[] {
 
 /** Transaksi yang "sama" dengan template: jenis, aset, tujuan, kategori, sub, dan catatan. */
 function matchesTemplate(t: QuickTemplate): SQL {
-  const eqNull = (col: AnySQLiteColumn, v: string | null) => (v === null ? isNull(col) : eq(col, v));
   return and(
     isNull(transactions.deletedAt),
     eq(transactions.type, t.type),
     eq(transactions.assetId, t.assetId),
-    eqNull(transactions.toAssetId, t.toAssetId),
-    eqNull(transactions.categoryId, t.categoryId),
-    eqNull(transactions.subcategoryId, t.subcategoryId),
+    eqOrNull(transactions.toAssetId, t.toAssetId),
+    eqOrNull(transactions.categoryId, t.categoryId),
+    eqOrNull(transactions.subcategoryId, t.subcategoryId),
     sql`lower(${transactions.note}) = lower(${t.note})`,
   )!;
 }

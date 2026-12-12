@@ -6,10 +6,20 @@
  * - Pulihkan `.xlsx` = kosongkan data → kategori bawaan → impor (cocokkan otomatis).
  * Backup hanya manual (keputusan Fitur 8).
  */
-import { sql } from 'drizzle-orm';
+import { sql, TransactionRollbackError } from 'drizzle-orm';
 
+import {
+  ASSET_TYPES,
+  CATEGORY_KINDS,
+  GOLD_LOT_KINDS,
+  GOLD_SIDES,
+  TRANSACTION_SOURCES,
+  TRANSACTION_TYPES,
+} from '@/db/schema';
 import { ensureDefaults } from '@/db/seed';
 import type { Db } from '@/db/types';
+import { DAY_MS } from '@/lib/date';
+import { MAX_IMPORT_ROWS } from '@/lib/limits';
 import { getSetting, setSetting, SETTING } from '@/repositories/settings';
 import { commitImport } from '@/services/excel/commit';
 import { parseSheet } from '@/services/excel/parse';
@@ -32,7 +42,7 @@ const TABLES = [
 ] as const;
 
 /** Pengingat backup setelah 30 hari (§11). */
-export const BACKUP_REMIND_AFTER_MS = 30 * 86_400_000;
+export const BACKUP_REMIND_AFTER_MS = 30 * DAY_MS;
 
 export function lastBackupAt(db: Db): number | null {
   const v = getSetting(db, SETTING.lastBackupAt);
@@ -89,6 +99,32 @@ function checkDompetku(tables: Set<string>) {
   }
 }
 
+/**
+ * Kolom ber-enum per tabel. SQLite tidak memeriksa enum Drizzle, jadi berkas yang dimodifikasi bisa berisi
+ * nilai asing yang nanti membuat layar crash (mis. lookup meta jenis aset) — tolak sebelum menimpa data.
+ */
+const ENUM_COLUMNS: Partial<Record<(typeof TABLES)[number], Record<string, readonly string[]>>> = {
+  assets: { type: ASSET_TYPES },
+  categories: { kind: CATEGORY_KINDS },
+  transactions: { type: TRANSACTION_TYPES, source: TRANSACTION_SOURCES },
+  quick_templates: { type: TRANSACTION_TYPES },
+  gold_lots: { side: GOLD_SIDES, kind: GOLD_LOT_KINDS },
+};
+
+function checkEnums(table: (typeof TABLES)[number], rows: Record<string, unknown>[]) {
+  const columns = ENUM_COLUMNS[table];
+  if (!columns) return;
+  for (const row of rows) {
+    for (const [col, allowed] of Object.entries(columns)) {
+      // Kolom yang belum ada di backup versi lama memakai default skema.
+      if (!(col in row)) continue;
+      if (!allowed.includes(row[col] as string)) {
+        throw new BackupError('Berkas berisi data yang tidak dikenali Dompetku. Data sekarang tidak diubah.');
+      }
+    }
+  }
+}
+
 function guarded<T>(fn: () => T): T {
   try {
     return fn();
@@ -131,7 +167,11 @@ export function restoreDbBackup(db: Db, r: BackupReader): number {
   const data = guarded(() => {
     const tables = readerTables(r);
     checkDompetku(tables);
-    return TABLES.filter((t) => tables.has(t)).map((t) => ({ table: t, rows: r.all(`SELECT * FROM ${t}`) }));
+    return TABLES.filter((t) => tables.has(t)).map((t) => {
+      const rows = r.all(`SELECT * FROM ${t}`);
+      checkEnums(t, rows);
+      return { table: t, rows };
+    });
   });
   return db.transaction((tx) => {
     tx.run(sql`PRAGMA defer_foreign_keys = ON`);
@@ -156,10 +196,19 @@ export function restoreDbBackup(db: Db, r: BackupReader): number {
 
 export type XlsxRestorePreview = { rows: number; failed: number; plan: ReturnType<typeof planImport> };
 
-/** Rencana pulihkan dari `.xlsx` (dihitung terhadap database kosong). */
-export function inspectXlsxBackup(db: Db, bytes: Uint8Array, fileName: string): XlsxRestorePreview {
+/** Baca `.xlsx` backup; batas baris sama dengan impor (§8.6). */
+function parseBackupSheet(bytes: Uint8Array) {
   const parsed = parseSheet(readSheetRows(bytes));
   if (parsed.fileError) throw new BackupError(parsed.fileError);
+  if (parsed.totalRows > MAX_IMPORT_ROWS) {
+    throw new BackupError(`File berisi ${parsed.totalRows} baris, melebihi batas ${MAX_IMPORT_ROWS}.`);
+  }
+  return parsed;
+}
+
+/** Rencana pulihkan dari `.xlsx` (dihitung terhadap database kosong). */
+export function inspectXlsxBackup(db: Db, bytes: Uint8Array, fileName: string): XlsxRestorePreview {
+  const parsed = parseBackupSheet(bytes);
   // Pratinjau di dalam transaksi yang dibatalkan: kosongkan → rencanakan → rollback.
   let preview: XlsxRestorePreview | null = null;
   try {
@@ -170,8 +219,9 @@ export function inspectXlsxBackup(db: Db, bytes: Uint8Array, fileName: string): 
       preview = { rows: validRowCount(plan), failed: plan.errors.length, plan };
       tx.rollback();
     });
-  } catch {
-    // rollback() melempar untuk membatalkan transaksi — diharapkan.
+  } catch (e) {
+    // rollback() melempar untuk membatalkan transaksi — diharapkan; galat lain diteruskan.
+    if (!(e instanceof TransactionRollbackError)) throw e;
   }
   if (!preview) throw new BackupError('Berkas tidak bisa dibaca.');
   return preview;
@@ -179,8 +229,7 @@ export function inspectXlsxBackup(db: Db, bytes: Uint8Array, fileName: string): 
 
 /** Timpa semua data dengan isi `.xlsx`. */
 export function restoreXlsxBackup(db: Db, bytes: Uint8Array, fileName: string, now = Date.now()): number {
-  const parsed = parseSheet(readSheetRows(bytes));
-  if (parsed.fileError) throw new BackupError(parsed.fileError);
+  const parsed = parseBackupSheet(bytes);
   return db.transaction((tx) => {
     tx.run(sql`PRAGMA defer_foreign_keys = ON`);
     wipe(tx);

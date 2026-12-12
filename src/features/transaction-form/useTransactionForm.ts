@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 
 import { db } from '@/db/client';
 import type { Asset, Category, CategoryKind, Transaction } from '@/db/schema';
-import { useDbQuery } from '@/db/useDbQuery';
+import { useDbQuery, useDbVersion } from '@/db/useDbQuery';
 import { PREF, prefs } from '@/lib/prefs';
-import { activeAssetsQuery, assetBalance } from '@/repositories/assets';
+import { activeAssetsQuery, assetBalance, txEffectOn } from '@/repositories/assets';
 import { activeCategoriesQuery, buildCategoryTree, type CategoryNode } from '@/repositories/categories';
 import { createTransaction, updateTransaction } from '@/services/transactions';
 
@@ -54,13 +54,6 @@ function initialChoices(initial: FormInitial): Record<CategoryKind, Choice> {
   return out;
 }
 
-/** Pengaruh sebuah transaksi pada saldo satu aset (§8.1). */
-function effectOn(assetId: string, t: Pick<Transaction, 'type' | 'amount' | 'assetId' | 'toAssetId'>): number {
-  if (t.type === 'transfer') return (t.toAssetId === assetId ? t.amount : 0) - (t.assetId === assetId ? t.amount : 0);
-  if (t.assetId !== assetId) return 0;
-  return t.type === 'expense' ? -t.amount : t.amount;
-}
-
 /**
  * State & aturan layar Tambah/Ubah Transaksi (§9 perilaku penting):
  * - kategori terakhir per jenis jadi default; aset terakhir jadi default
@@ -102,10 +95,10 @@ export function useTransactionForm(initial: FormInitial = {}, editing?: Transact
   const canSave = amount > 0 && !!asset && (isTransfer ? !!toAsset : !!category);
 
   // Peringatan saldo negatif (§8.2). Saat mengubah, pengaruh versi lama dikeluarkan dulu.
-  const balanceVersion = useDbQuery(() => Date.now(), ['transactions'], []);
+  const balanceVersion = useDbVersion(['transactions']);
   const balanceAfter = useMemo(() => {
     if (!asset || type === 'income' || amount <= 0) return null;
-    const base = assetBalance(db, asset.id) - (editing ? effectOn(asset.id, editing) : 0);
+    const base = assetBalance(db, asset.id) - (editing ? txEffectOn(asset.id, editing) : 0);
     const after = base - amount;
     return after < 0 ? after : null;
   }, [asset, type, amount, editing, balanceVersion]); // eslint-disable-line react-hooks/exhaustive-deps

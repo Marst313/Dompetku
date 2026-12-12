@@ -5,6 +5,7 @@
  * Modul murni (tanpa database) agar mudah diuji.
  */
 import {
+  DAY_MS as DAY,
   DAY_NAMES_SHORT,
   MONTH_NAMES,
   MONTH_NAMES_SHORT,
@@ -44,7 +45,6 @@ export type StatsWindow = {
   canNext: boolean;
 };
 
-const DAY = 86_400_000;
 const DAYS = 7;
 const WEEKS = 8;
 

@@ -8,7 +8,8 @@ import { openDatabaseSync } from 'expo-sqlite';
 
 import { db, DATABASE_NAME } from '@/db/client';
 import { shareFile, shareXlsx } from '@/features/import/files';
-import { toWibParts } from '@/lib/date';
+import { dayKey, pad2, toWibParts } from '@/lib/date';
+import { formatMegabytes, MAX_RESTORE_BYTES } from '@/lib/limits';
 import { BackupError, vacuumInto, type BackupReader } from '@/services/backup';
 import { exportWorkbook } from '@/services/excel/export';
 
@@ -29,29 +30,39 @@ const vacuumOnSecondConnection = (path: string) => {
   }
 };
 
-/** Baca berkas `.db` lewat koneksi baru (read-only), lalu tutup. */
+/**
+ * Baca berkas `.db` lewat koneksi baru (hanya SELECT), lalu tutup.
+ * Berkas wajib sudah ada: `openDatabaseSync` membuat database kosong baru bila path-nya tidak ada.
+ */
 export function withBackupReader<T>(uri: string, fn: (r: BackupReader) => T): T {
   const f = new File(uri);
+  if (!f.exists) throw new BackupError('Berkas backup tidak ditemukan. Mungkin sudah dihapus atau dipindah.');
   let conn;
   try {
     conn = openDatabaseSync(f.name, { useNewConnection: true }, toPath(f.parentDirectory.uri));
   } catch (e) {
     throw new BackupError('Berkas tidak bisa dibuka sebagai database.', { cause: e });
   }
-  try {
-    return fn({ all: (q) => conn.getAllSync(q), close: () => conn.closeSync() });
-  } finally {
+  let open = true;
+  const close = () => {
+    if (!open) return;
+    open = false;
     conn.closeSync();
+  };
+  try {
+    return fn({ all: (q) => conn.getAllSync(q), close });
+  } finally {
+    close();
   }
 }
 
 /** `file:///…/a%20b.db` → `/…/a b.db` (untuk VACUUM INTO). */
 export const toPath = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ''));
 
-const pad = (n: number) => String(n).padStart(2, '0');
+/** `2026-12-11_093005` (WIB) — bagian nama berkas backup. */
 const stamp = (ms: number) => {
   const p = toWibParts(ms);
-  return `${p.year}-${pad(p.month + 1)}-${pad(p.day)}_${pad(p.hours)}${pad(p.minutes)}${pad(p.seconds)}`;
+  return `${dayKey(ms)}_${pad2(p.hours)}${pad2(p.minutes)}${pad2(p.seconds)}`;
 };
 
 export type BackupEntry = { name: string; at: number; size: number; db: File; xlsx: File | null; beforeRestore: boolean };
@@ -77,8 +88,12 @@ export function listBackups(): BackupEntry[] {
     .sort((a, b) => b.name.localeCompare(a.name));
 }
 
-/** Buat backup sekarang; backup lama di luar 5 terakhir dihapus. */
-export function createBackup(now = Date.now(), suffix = ''): BackupEntry {
+/**
+ * Buat backup sekarang; backup lama di luar 5 terakhir dihapus (kecuali `rotate: false`).
+ * Pulihkan memakai `rotate: false` lalu `rotateBackups()` setelah sukses — agar berkas yang sedang
+ * dipulihkan (bisa jadi yang paling lama) tidak terhapus sebelum dibaca.
+ */
+export function createBackup(now = Date.now(), suffix = '', { rotate = true }: { rotate?: boolean } = {}): BackupEntry {
   const d = dir();
   d.create({ intermediates: true, idempotent: true });
   const base = `${PREFIX}${stamp(now)}${suffix}`;
@@ -90,10 +105,15 @@ export function createBackup(now = Date.now(), suffix = ''): BackupEntry {
   xlsx.create();
   xlsx.write(exportWorkbook(db, { includeTransfers: true }));
 
-  for (const old of listBackups().slice(KEEP_BACKUPS)) deleteBackup(old);
+  if (rotate) rotateBackups();
   const entry = listBackups().find((b) => b.name === base);
   if (!entry) throw new BackupError('Backup belum tersimpan.');
   return entry;
+}
+
+/** Hapus backup di luar `KEEP_BACKUPS` terbaru. */
+export function rotateBackups(): void {
+  for (const old of listBackups().slice(KEEP_BACKUPS)) deleteBackup(old);
 }
 
 export function deleteBackup(b: BackupEntry): void {
@@ -121,5 +141,8 @@ export async function pickBackupFile(): Promise<PickedBackup | null> {
   const a = res.assets[0];
   const kind = /\.(db|sqlite3?)$/i.test(a.name) ? 'db' : /\.xlsx?$/i.test(a.name) ? 'xlsx' : null;
   if (!kind) throw new BackupError(`“${a.name}” bukan backup Dompetku (.db) atau file Excel (.xlsx).`);
+  if (a.size && a.size > MAX_RESTORE_BYTES) {
+    throw new BackupError(`Berkas terlalu besar (maks. ${formatMegabytes(MAX_RESTORE_BYTES)}).`);
+  }
   return { name: a.name, kind, file: new File(a.uri) };
 }
