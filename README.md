@@ -7,9 +7,9 @@
 Aplikasi pencatat keuangan pribadi (Rupiah, Bahasa Indonesia) yang **sepenuhnya offline**.
 Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
-**Versi 1.3.0** · Android & iOS · React Native + Expo SDK 58
+**Versi 1.4.0** · Android & iOS · React Native + Expo SDK 58
 
-[⬇️ Unduh APK Android](https://github.com/Marst313/dompetku/releases/download/v1.3.0/Dompetku-1.3.0.apk) ·
+[⬇️ Unduh APK Android](https://github.com/Marst313/dompetku/releases/download/v1.4.0/Dompetku-1.4.0.apk) ·
 [Semua rilis](https://github.com/Marst313/dompetku/releases) ·
 [Cara pakai](#video-cara-pakai) ·
 [Kontribusi](#kontribusi)
@@ -35,7 +35,7 @@ Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
 |                     |                                                                                                                       |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Catat transaksi** | Pengeluaran, pemasukan, transfer antar aset; kategori & sub kategori, catatan, tanggal.                               |
+| **Catat transaksi** | Pengeluaran, pemasukan, transfer antar aset; kalkulator nominal (+ − × ÷), kategori & sub kategori, catatan + saran, tanggal. |
 | **Catat Cepat**     | Template 1-ketuk di Beranda untuk pengeluaran rutin (kopi, bensin, parkir…).                                          |
 | **Riwayat**         | Per hari dengan subtotal, filter jenis, pencarian, geser untuk hapus + Urungkan.                                      |
 | **Statistik**       | Harian, mingguan, bulanan, tahunan, total; grafik batang, insight, kategori teratas.                                  |
@@ -51,7 +51,7 @@ Semua data tersimpan di HP Anda, tanpa akun, tanpa server.
 
 ### Android
 
-1. Unduh **[Dompetku-1.3.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.3.0/Dompetku-1.3.0.apk)**
+1. Unduh **[Dompetku-1.4.0.apk](https://github.com/Marst313/dompetku/releases/download/v1.4.0/Dompetku-1.4.0.apk)**
    dari halaman [Releases](https://github.com/Marst313/dompetku/releases).
 2. Buka file APK → izinkan **Instal aplikasi tidak dikenal** untuk browser/file manager bila diminta → **Instal**.
 3. Minimal Android 7.0 (API 24).
@@ -231,6 +231,11 @@ harus mencopot aplikasi sebelum bisa memasang versi berikutnya. Alternatif tanpa
 [EAS Build](https://docs.expo.dev/build/introduction/) (`npx eas-cli@latest build -p android --profile preview`).
 
 ## Riwayat versi
+
+### v1.4.0 — Desember 2026
+
+Kalkulator di nominal Tambah Transaksi (+ − × ÷), kategori & sub kategori berupa pil kecil
+sehingga seluruh form muat satu layar.
 
 ### v1.3.0 — Desember 2026
 
