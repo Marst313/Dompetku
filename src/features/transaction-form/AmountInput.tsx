@@ -1,70 +1,78 @@
 /**
  * Nominal besar di header — Figma `Nominal`: Overline "Nominal" + Display/Amount XL, gap 2, pad atas 8.
- * Teks digambar dengan AppText (tipografi persis Figma); input asli tersembunyi di atasnya
- * dan membuka keypad angka. Caret 2px muncul saat fokus (pola `Amount field` frame 02).
+ * Diisi lewat keypad kalkulator (bukan keyboard HP): ketuk untuk membuka keypad.
+ * Bila ada operator, ekspresinya (`35.000 + 12.500`) tampil kecil di atas hasil.
+ * Caret 2px berkedip di baris yang sedang diketik saat keypad terbuka (pola `Amount field` frame 02).
  */
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/AppText';
+import { formatExpression, hasOperator } from '@/lib/calc';
 import { formatRupiah } from '@/lib/money';
 import { useTheme } from '@/theme/ThemeProvider';
-import { MAX_AMOUNT } from '@/services/transactions';
 
-type Props = { value: number; onChange: (v: number) => void; autoFocus?: boolean };
+type Props = {
+  expr: string;
+  /** Hasil hitungan `expr`; null bila tidak bisa dihitung (dibagi 0 / terlalu besar). */
+  result: number | null;
+  /** Keypad sedang terbuka. */
+  active: boolean;
+  onPress: () => void;
+};
 
-const MAX_DIGITS = String(MAX_AMOUNT).length;
-
-export function AmountInput({ value, onChange, autoFocus }: Props) {
-  const { colors } = useTheme();
-  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const [focused, setFocused] = useState(false);
-
-  const caret = useSharedValue(1);
-  useEffect(() => {
-    caret.value = focused ? withRepeat(withTiming(0, { duration: 530 }), -1, true) : 1;
-  }, [focused, caret]);
-  const caretStyle = useAnimatedStyle(() => ({ opacity: caret.value }));
+export function AmountInput({ expr, result, active, onPress }: Props) {
+  const showExpr = hasOperator(expr);
+  const problem = result === null ? 'Hitungan tidak valid' : result < 0 ? 'Nominal harus lebih dari Rp0' : null;
+  const amountText = result === null ? '—' : formatRupiah(result);
 
   return (
     <Pressable
       style={styles.wrap}
-      onPress={() => inputRef.current?.focus()}
-      accessibilityRole="none"
-      importantForAccessibility="no-hide-descendants">
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Nominal, ${amountText}${showExpr ? `, dari ${formatExpression(expr)}` : ''}`}
+      accessibilityHint="Buka kalkulator nominal">
       <AppText variant="overline" color="textOnHeaderSecondary">
         Nominal
       </AppText>
+      {showExpr && (
+        <View style={styles.row}>
+          <AppText variant="bodyStrong" color="textOnHeaderSecondary" numberOfLines={1} ellipsizeMode="head">
+            {formatExpression(expr)}
+          </AppText>
+          {active && <Caret height={20} top={2} />}
+        </View>
+      )}
       <View style={styles.row}>
-        <AppText variant="displayXL" color={value > 0 ? 'textOnHeader' : 'textOnHeaderSecondary'}>
-          {formatRupiah(value)}
+        <AppText variant="displayXL" color={result !== null && result > 0 ? 'textOnHeader' : 'textOnHeaderSecondary'}>
+          {amountText}
         </AppText>
-        {focused && <Animated.View style={[styles.caret, { backgroundColor: colors.textOnHeader }, caretStyle]} />}
+        {active && !showExpr && <Caret height={34} top={4} />}
       </View>
-      <TextInput
-        ref={inputRef}
-        value={value > 0 ? String(value) : ''}
-        onChangeText={(t) => onChange(Number(t.replace(/\D/g, '').slice(0, MAX_DIGITS)) || 0)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        autoFocus={autoFocus}
-        keyboardType="number-pad"
-        maxLength={MAX_DIGITS}
-        caretHidden
-        contextMenuHidden
-        accessibilityLabel={`Nominal, ${formatRupiah(value)}`}
-        style={styles.hiddenInput}
-      />
+      {problem && (
+        <AppText variant="caption" color="textOnHeaderSecondary" accessibilityLiveRegion="polite">
+          {problem}
+        </AppText>
+      )}
     </Pressable>
   );
 }
 
+function Caret({ height, top }: { height: number; top: number }) {
+  const { colors } = useTheme();
+  const opacity = useSharedValue(1);
+  useEffect(() => {
+    opacity.value = withRepeat(withTiming(0, { duration: 530 }), -1, true);
+  }, [opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <Animated.View style={[styles.caret, { height, top, backgroundColor: colors.textOnHeader }, style]} />;
+}
+
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: 2, paddingTop: 8, paddingHorizontal: 20 },
-  row: { flexDirection: 'row' },
-  // Absolut agar nominal tetap tepat di tengah seperti Figma (caret: gap 2, lebar 2, y 4, tinggi 34).
-  caret: { position: 'absolute', right: -4, top: 4, width: 2, height: 34 },
-  // Tetap bisa difokus & dibaca screen reader, tapi tidak terlihat.
-  hiddenInput: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0, color: 'transparent' },
+  row: { flexDirection: 'row', maxWidth: '100%' },
+  // Absolut agar nominal tetap tepat di tengah seperti Figma (caret: gap 2, lebar 2).
+  caret: { position: 'absolute', right: -4, width: 2 },
 });

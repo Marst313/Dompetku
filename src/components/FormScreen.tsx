@@ -21,9 +21,19 @@ type Props = PropsWithChildren<{
   overlay?: ReactNode;
   /** Tutup keyboard saat isi digeser. */
   dismissKeyboardOnDrag?: boolean;
+  /** Dipanggil saat pengguna mulai menggeser isi (mis. menutup keypad kalkulator). */
+  onDragStart?: () => void;
 }>;
 
-export function FormScreen({ statusBar, footer, footerError, overlay, dismissKeyboardOnDrag, children }: Props) {
+export function FormScreen({
+  statusBar,
+  footer,
+  footerError,
+  overlay,
+  dismissKeyboardOnDrag,
+  onDragStart,
+  children,
+}: Props) {
   const { colors } = useTheme();
   return (
     <HeaderScreen statusBar={statusBar}>
@@ -34,6 +44,7 @@ export function FormScreen({ statusBar, footer, footerError, overlay, dismissKey
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={dismissKeyboardOnDrag ? 'on-drag' : 'none'}
           onScroll={statusBar.onScroll}
+          onScrollBeginDrag={onDragStart}
           scrollEventThrottle={32}>
           {children}
         </ScrollView>

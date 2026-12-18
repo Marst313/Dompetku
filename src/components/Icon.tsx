@@ -142,6 +142,12 @@ const EXTRA_ICONS = {
   alert: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', 'M12 8v4', 'M12 16h.01'],
   chevronUp: ['m18 15-6-6-6 6'],
   chevronDownLg: ['m6 9 6 6 6-6'],
+  // Keypad kalkulator
+  backspace: [
+    'M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z',
+    'm12 9 6 6',
+    'm18 9-6 6',
+  ],
 } as const;
 
 type FigmaKey = keyof typeof FIGMA_ICONS;

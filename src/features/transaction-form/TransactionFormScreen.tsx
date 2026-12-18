@@ -18,9 +18,11 @@ import { ToggleCard } from '@/components/ToggleCard';
 import type { Transaction } from '@/db/schema';
 import { useDeleteTransaction } from '@/features/history/useDeleteTransaction';
 import { AmountInput } from '@/features/transaction-form/AmountInput';
-import { CategoryGrid } from '@/features/transaction-form/CategoryGrid';
+import { CalculatorKeypad } from '@/features/transaction-form/CalculatorKeypad';
+import { CategoryPills } from '@/features/transaction-form/CategoryPills';
 import { openAndroidDateTime } from '@/features/transaction-form/pickers';
 import { SHEET_TITLE, TransactionSheetContent, type TransactionSheet } from '@/features/transaction-form/TransactionSheets';
+import { useAmountCalculator } from '@/features/transaction-form/useAmountCalculator';
 import { useTransactionForm, type FormInitial, type FormType } from '@/features/transaction-form/useTransactionForm';
 import { formatDateTime } from '@/lib/date';
 import { formatRupiah } from '@/lib/money';
@@ -49,12 +51,14 @@ export function TransactionFormScreen({ title, initial, editing, autoFocus = tru
   const f = useTransactionForm(initial, editing);
   const statusBar = useHeaderStatusBar();
   const deleteTransaction = useDeleteTransaction();
+  const calc = useAmountCalculator(f.amount, f.setAmount, autoFocus);
 
   // `sheet` tetap terisi saat sheet menutup agar judul tidak berubah selama animasi tutup.
   const [sheet, setSheet] = useState<TransactionSheet>('asset');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetKey, setSheetKey] = useState(0);
   const openSheet = (s: TransactionSheet) => {
+    calc.hide();
     setSheet(s);
     setSheetKey((k) => k + 1);
     setSheetOpen(true);
@@ -75,14 +79,23 @@ export function TransactionFormScreen({ title, initial, editing, autoFocus = tru
     if (editing && deleteTransaction(editing.id)) router.back();
   };
 
-  const openDate = () =>
-    Platform.OS === 'android' ? openAndroidDateTime(f.occurredAt, f.setOccurredAt) : openSheet('date');
+  const openDate = () => {
+    calc.hide();
+    if (Platform.OS === 'android') openAndroidDateTime(f.occurredAt, f.setOccurredAt);
+    else openSheet('date');
+  };
 
   return (
     <FormScreen
       statusBar={statusBar}
       dismissKeyboardOnDrag
-      footer={<PrimaryButton label="Simpan Transaksi" onPress={onSave} disabled={!f.canSave} />}
+      onDragStart={calc.hide}
+      footer={
+        <View style={styles.footer}>
+          {calc.open && <CalculatorKeypad onKey={calc.press} onDone={calc.hide} />}
+          <PrimaryButton label="Simpan Transaksi" onPress={onSave} disabled={!f.canSave} />
+        </View>
+      }
       overlay={
         <BottomSheet
           visible={sheetOpen}
@@ -99,7 +112,7 @@ export function TransactionFormScreen({ title, initial, editing, autoFocus = tru
         onLayout={statusBar.onHeaderLayout}
         right={editing ? <HeaderButton icon="trash" label="Hapus transaksi" iconSize={20} onPress={onDelete} /> : undefined}>
         <SegmentedControl options={TYPE_OPTIONS} value={f.type} onChange={f.setType} />
-        <AmountInput value={f.amount} onChange={f.setAmount} autoFocus={autoFocus} />
+        <AmountInput expr={calc.expr} result={calc.result} active={calc.open} onPress={calc.show} />
       </ScreenHeader>
 
       <View style={styles.form}>
@@ -113,7 +126,7 @@ export function TransactionFormScreen({ title, initial, editing, autoFocus = tru
                 </AppText>
               </Pressable>
             </View>
-            <CategoryGrid categories={f.tree} selectedId={f.category?.id} onSelect={f.selectCategory} />
+            <CategoryPills categories={f.tree} selectedId={f.category?.id} onSelect={f.selectCategory} />
           </View>
         )}
 
@@ -128,12 +141,13 @@ export function TransactionFormScreen({ title, initial, editing, autoFocus = tru
               {f.category.children.map((s) => (
                 <Chip
                   key={s.id}
+                  size="small"
                   label={s.name}
                   selected={s.id === f.subcategory?.id}
                   onPress={() => f.toggleSubcategory(s.id)}
                 />
               ))}
-              <AddChip label="Baru" onPress={() => openSheet('newSub')} />
+              <AddChip label="Baru" size="small" onPress={() => openSheet('newSub')} />
             </ScrollView>
           </View>
         )}
@@ -188,6 +202,7 @@ export function TransactionFormScreen({ title, initial, editing, autoFocus = tru
 }
 
 const styles = StyleSheet.create({
+  footer: { gap: 12 },
   form: { paddingTop: 20, paddingHorizontal: 20, paddingBottom: FORM_BOTTOM_GAP, gap: 20 },
   field: { gap: 10 },
   fieldHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
